@@ -48,6 +48,8 @@ mod host;
 #[cfg(windows)]
 mod indirect;
 #[cfg(windows)]
+mod hlsl;
+#[cfg(windows)]
 mod inplace;
 #[cfg(windows)]
 mod port;
