@@ -1,0 +1,13 @@
+# Dependabot opens update pull requests; the owner reviews and merges them
+# like any other. Alerts and private vulnerability reporting are repository
+# settings (docs/repo-settings.md).
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
