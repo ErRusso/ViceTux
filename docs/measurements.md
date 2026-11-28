@@ -275,3 +275,41 @@ the `VICTORY_FSR=1` scan for motion-vector passes (with its table) are in
 `VICTORY_RENDER_SCALE` (Series X) or `VICTORY_FFX_SCALE` (Series S, 2/3 and
 up); a run with one changes GPU time only, and the `parts` line shows the
 prepare-bound CPU cost unchanged.
+
+## Frame generation (P5)
+
+A probe, no interpolation (#8, [frame-generation.md](frame-generation.md)).
+With `VICTORY_FSR_FG=1`, two lines when the swap chain is made (`frame
+generation probe: ...`), and once a second on the meter thread:
+
+```
+present latency median_ms=<x> p95_ms=<x> frames=<n> (the title's first submission of a frame to the end of its present)
+```
+
+### Producing it
+
+Sixty seconds in the world (the heavy room), the diagnostics build:
+
+```sh
+cargo build --profile diag -p victory --features diagnostics
+timeout 300 scripts/play-linux.sh VICTORY_FSR_FG=1    # leave the world after 60 s of play, or let the timeout end it
+```
+
+The lines land in that run's log (`<log>`, the launcher's log folder). The
+probe's two lines, and the medians of the per-second latencies over the world
+lines:
+
+```sh
+grep 'frame generation probe' <log>
+median() { sort -n | awk '{ a[NR] = $1 } END { print a[int((NR + 1) / 2)] }'; }
+grep -o 'present latency median_ms=[0-9.]*' <log> | cut -d= -f2 | median
+grep -o 'p95_ms=[0-9.]*' <log> | cut -d= -f2 | median
+```
+
+### Results
+
+Reference machine as above, filled in by the operator.
+
+| Profile | tearing supported | asks for tearing | IDXGISwapChain2 | waitable object | maximum frame latency | latency median (ms) | latency p95 (ms) | fps median |
+|---|---|---|---|---|---|---|---|---|
+| Series S | | | | | | | | |
