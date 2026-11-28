@@ -57,6 +57,26 @@ fn refresh_in_runs() -> bool {
     *ON.get_or_init(|| std::env::var_os("VICTORY_SHADER_FRESH").is_some_and(|v| v == "1"))
 }
 
+/// Microseconds spent translating, all threads, since [`take_translate_us`]:
+/// counted only with `VICTORY_FRAME_PARTS=1` (the `pipelines` line, #5).
+static TRANSLATE_US: AtomicU64 = AtomicU64::new(0);
+
+/// `translate`, timed into [`TRANSLATE_US`] when the line is wanted.
+fn timed<T>(translate: impl FnOnce() -> T) -> T {
+    if !crate::host::frame_parts() {
+        return translate();
+    }
+    let began = std::time::Instant::now();
+    let translated = translate();
+    TRANSLATE_US.fetch_add(began.elapsed().as_micros() as u64, Ordering::Relaxed);
+    translated
+}
+
+/// [`TRANSLATE_US`], taken.
+pub(crate) fn take_translate_us() -> u64 {
+    TRANSLATE_US.swap(0, Ordering::Relaxed)
+}
+
 /// Keeps translated shaders in `dir` from now on.
 pub fn use_shader_cache(dir: PathBuf) {
     match Cache::open(dir) {
@@ -182,7 +202,8 @@ pub(crate) fn translation() -> [u8; 32] {
 pub fn precompile(container: &[u8]) -> Result<bool, String> {
     let _ = crate::host::host();
     let misses = MISSES.load(Ordering::Relaxed);
-    let translate = |c: &[u8]| victory_shader::emit::translate(c).map_err(|e| e.to_string());
+    let translate =
+        |c: &[u8]| timed(|| victory_shader::emit::translate(c).map_err(|e| e.to_string()));
     match CACHE.get() {
         Some(cache) => cached(cache, &build(), container, translate, true)?,
         None => translate(container)?,
@@ -194,7 +215,8 @@ pub fn precompile(container: &[u8]) -> Result<bool, String> {
 /// The translation of a console shader container, from the cache when
 /// there is one.
 pub(crate) fn host_shader(container: &[u8]) -> Result<HostShader, String> {
-    let translate = |c: &[u8]| victory_shader::emit::translate(c).map_err(|e| e.to_string());
+    let translate =
+        |c: &[u8]| timed(|| victory_shader::emit::translate(c).map_err(|e| e.to_string()));
     match CACHE.get() {
         Some(cache) => cached(cache, &build(), container, translate, refresh_in_runs()),
         None => translate(container),

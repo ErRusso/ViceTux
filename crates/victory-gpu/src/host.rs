@@ -9402,7 +9402,7 @@ fn meter_lines(lines: impl FnOnce() + Send + 'static) {
 
 /// `VICTORY_FRAME_PARTS=1`: the meter's `parts` line every second (#3).
 /// Unset or `0`: off; any other value: one warning, then off. Read once.
-fn frame_parts() -> bool {
+pub(crate) fn frame_parts() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| match std::env::var_os("VICTORY_FRAME_PARTS") {
         None => false,
@@ -9520,6 +9520,7 @@ impl Meter {
                     us(back_ms),
                     draws.round() as u64
                 );
+                crate::pipeline::meter_line();
             }
             crate::watch::regions_line();
             #[cfg(feature = "diagnostics")]
