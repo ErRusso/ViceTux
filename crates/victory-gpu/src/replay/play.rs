@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The replayer: makes a captured frame's objects again, puts their
 //! contents back, and runs the frame as often as asked, with its time on
 //! the card and experiments on it (`super::edit`).

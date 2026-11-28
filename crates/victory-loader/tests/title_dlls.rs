@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! A title DLL that cannot be loaded is named in the error.
 #![cfg(windows)]
 

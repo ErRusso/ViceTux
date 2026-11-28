@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics: switches that change while the title runs, so that one run
 //! measures both sides in the same scene. `VICTORY_AB=<seconds>,<switch>[,<switch>..]`:
 //! every so many seconds, at a present, the next phase begins; switch number

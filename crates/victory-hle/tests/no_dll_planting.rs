@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Host pass-through must only load DLLs from System32, never from the
 //! current folder (e.g. a title's folder shipping its own `msvcp140_*.dll`).
 #![cfg(windows)]

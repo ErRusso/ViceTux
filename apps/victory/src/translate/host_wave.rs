@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /// Resolve both spellings once, before dispatching either translate mode.
 pub(crate) fn select(
     wave: Option<&str>,

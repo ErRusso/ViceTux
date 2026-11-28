@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! What the CPU wrote, put in without what the card wrote.
 //!
 //! The host layer brings results of shaders back to title memory, and sends

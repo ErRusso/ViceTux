@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Renderer port #2: the title's writes of descriptor records into its
 //! shader-visible heap say which slots they wrote, and the per-frame look at
 //! every changed heap page goes (`VICTORY_PORT_DESCRIPTORS=1`, off by

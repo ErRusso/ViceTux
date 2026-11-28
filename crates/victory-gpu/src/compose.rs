@@ -1,4 +1,5 @@
-﻿//! Two presented planes as one image: the console's display puts the second
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
+//! Two presented planes as one image: the console's display puts the second
 //! (the interface) over the first (the scene), each scaled to the screen.
 //! Grand Theft Auto VI presents so on Series S.
 

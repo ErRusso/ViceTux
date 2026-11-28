@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics: a timeline of a few frames. `VICTORY_TIMELINE=<file>` writes
 //! one, from the first present after `VICTORY_TIMELINE_AT` seconds (60) on
 //! and for `VICTORY_TIMELINE_FRAMES` frames (3);

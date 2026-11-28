@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! D3D12.X on host D3D12.
 //!
 //! D3D12.X records commands from code inlined into the title, which writes

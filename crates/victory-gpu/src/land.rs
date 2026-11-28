@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! What shaders wrote goes into title memory on a few threads
 //! (`VICTORY_LAND`, on by default; `=0` merges piece by piece on the thread
 //! that lands flights, as before).

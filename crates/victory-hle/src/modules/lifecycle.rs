@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The title's life cycle. A console title is never told it is closing:
 //! quitting it or launching a new game first constrains it (its
 //! constrained-change routines run), then suspends it (its suspend routines

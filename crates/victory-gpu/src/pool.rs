@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Host memory for the textures the title fills, and for their staging
 //! buffers, cut from blocks made once.
 //!

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Renderer port #5: the title's constant buffers read by the card where the
 //! title has them (`VICTORY_PORT_CBV=1`, off by default; read in [`on`]).
 //!

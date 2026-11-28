@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Every pipeline the title has ever created, kept on disk
 //! (`VICTORY_PIPELINE_BOOK=1`), and their host pipelines made ahead of a run
 //! (`victory warm`), so that the driver's own cache on disk has them before

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The DXIL validator in `dxil.dll` (`IDxcValidator`), for tests and the
 //! offline batch. Translated shaders do not need it: they carry the
 //! container hash we compute (`container::hash`).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! A host list's D3D12 list, with barrier calls joined
 //! (`VICTORY_JOIN_BARRIERS=1`; off by default; A/B-able with
 //! `VICTORY_AB=<s>,VICTORY_JOIN_BARRIERS`).

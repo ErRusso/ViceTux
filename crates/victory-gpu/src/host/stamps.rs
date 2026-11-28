@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics: when each submission began and ended on the card, for the
 //! timeline (`crate::timeline`). Lists made ahead, each a timestamp and its
 //! way into memory the PC reads, go ahead of and behind every submission

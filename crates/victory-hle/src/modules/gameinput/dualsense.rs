@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! PlayStation 5 pads (DualSense, DualSense Edge) read straight from HID:
 //! they are not XInput devices, so without a remapper (Steam Input,
 //! DS4Windows) XInput never lists them. Reports can be USB or Bluetooth. A scan

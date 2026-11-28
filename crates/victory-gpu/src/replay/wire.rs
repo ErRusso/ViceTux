@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! What a capture holds and how it is written: plain little-endian bytes,
 //! fields in order. Read on the machine that wrote it; nothing here is kept
 //! compatible between versions beyond the number in [`VERSION`].

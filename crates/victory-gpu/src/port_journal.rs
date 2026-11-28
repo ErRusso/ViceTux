@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Renderer port #7: the submitting lane's last waits
 //! (`VICTORY_PORT_JOURNAL=1`, off by default; the switch is
 //! [`crate::watch::port_journal`]).

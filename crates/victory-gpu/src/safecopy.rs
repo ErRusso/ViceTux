@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Copies between our memory and the title's that fail instead of faulting.
 //!
 //! Title memory may be unmapped, remapped or made read-only by the title's

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! First uploads of textures picked by index on a copy queue of their own
 //! (`VICTORY_UPLOAD_AHEAD`): read, detiled and copied by threads of ours as
 //! soon as the texture pass has made them, and the slots that wait for them

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The wrappers around what threads wait and wake each other with. The
 //! title's imports are bound to them ([`import`]), and the entries of our
 //! own import table point at them, if a timeline was asked for; else nothing

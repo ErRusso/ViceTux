@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Portable publication of derived files into a shared cache directory.
 //!
 //! Several copies of the runner can prepare the same title at once. Each

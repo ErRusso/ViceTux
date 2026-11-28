@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Where the process's time goes: `VICTORY_PROFILE=<from>,<to>,<ms>,<file>`
 //! samples the stacks of the busiest threads every `<ms>` milliseconds
 //! between two times (seconds, as `VICTORY_STACKS`), and writes them counted

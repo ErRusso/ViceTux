@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
 

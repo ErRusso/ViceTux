@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Buffers shaders write through views they pick from the heap by an index
 //! they compute (`VICTORY_PICKED_WRITES`; off by default, [`stage`]).
 //!

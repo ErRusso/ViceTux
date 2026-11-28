@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Who has what memory of the card, and who had it (diagnostics).
 //!
 //! A device loss names a faulting address and, from a short list, what was

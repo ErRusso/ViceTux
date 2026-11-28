@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! I/O raising (decision 0003): what a program's input registers, its
 //! interpolation and its exports mean.
 //!

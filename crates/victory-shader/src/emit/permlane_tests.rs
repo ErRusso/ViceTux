@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Synthetic row permutations on hosts supporting waves of at least 32 lanes.
 
 use super::host::{Dispatch, Host, Root, View};

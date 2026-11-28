@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared plumbing for every VIctory crate and tool.
 //!
 //! * [`config`]: where the user's files live (never inside the repository).

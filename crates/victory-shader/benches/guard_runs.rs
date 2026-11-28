@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Time structurisation only; the synthetic programs need no title files or GPU.
 
 use std::hint::black_box;

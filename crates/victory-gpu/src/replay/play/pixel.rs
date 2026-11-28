@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! What draws a pixel: `--pixel`. After every command that can change a
 //! texture, the texel under the pixel is copied out of it (of a draw: of its
 //! targets, where the pixel lies in its viewport, and of the textures shaders

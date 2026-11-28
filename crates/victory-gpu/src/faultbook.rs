@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! A book of the title's write faults on guarded view memory
 //! (`VICTORY_FAULT_BOOK=<file>`; builds with diagnostics): which block, when
 //! in the frame, what it waited for, and what else happened to the block

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! What goes up to copies in the card's memory goes up as it was when its
 //! submission was prepared (`VICTORY_SEND_OWN`, on by default; `0`: as
 //! before).

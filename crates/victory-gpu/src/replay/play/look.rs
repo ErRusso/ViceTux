@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! What the passes of a frame read and write, and what textures hold after a
 //! command: `--flow` and `--images`.
 

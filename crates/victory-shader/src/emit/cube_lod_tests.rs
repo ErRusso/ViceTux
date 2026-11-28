@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Cube samples with gradients select their level by the footprint (after
 //! DexNom/VIctory 921d8d3b).
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Pipeline descriptions as parts: every form D3D12 takes them in (graphics,
 //! compute, stream) is kept as the subobjects of a stream, and made again
 //! from them as a stream.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Title memory as the card's own memory: a host heap opened on memory
 //! the title already has, and a buffer placed in it, so that shaders read
 //! and write the title's bytes themselves and no host copy stands between

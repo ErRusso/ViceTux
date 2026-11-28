@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! `gameinput.dll`: input devices from the host. Gamepads come from XInput
 //! (host slots 0-3), with PS5 HID input when XInput reports no pads or both
 //! sources are explicitly requested. With no pad the keyboard drives one

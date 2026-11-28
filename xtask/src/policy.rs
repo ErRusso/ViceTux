@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Rule #1, statically: the repository only ever contains small text files
 //! that we wrote. See docs/asset-policy.md.
 //!

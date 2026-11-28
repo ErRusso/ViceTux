@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics of the picture's light, frame by frame
 //! (`VICTORY_LIGHT_PROBE=<file.csv>`): what the title's exposure programs
 //! and the stand-in for the indirect light (`crate::ambient`) hold, written

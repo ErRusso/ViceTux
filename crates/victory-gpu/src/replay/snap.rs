@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! One frame written down: what its submissions run, what the card's
 //! memory held at its start, and what the CPU put into memory both see
 //! before each submission.

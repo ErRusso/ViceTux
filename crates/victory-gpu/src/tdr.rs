@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Windows' timeout detection and recovery (TDR) for the host GPU, read once
 //! when the host device is made (#1054).
 //!

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Query heaps. Nothing runs on a GPU yet, so no query ever produces a
 //! result; the heap only remembers its description.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]

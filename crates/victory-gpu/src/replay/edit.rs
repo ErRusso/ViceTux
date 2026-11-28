@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Experiments on a list's commands: the same list with something left out
 //! or put otherwise.
 
