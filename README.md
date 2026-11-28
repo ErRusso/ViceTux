@@ -1,5 +1,7 @@
 # ViceTux
 
+[![CI](https://github.com/ErRusso/ViceTux/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ErRusso/ViceTux/actions/workflows/ci.yml?query=branch%3Amain)
+
 **Vice-Tay, made to run on Linux.** ViceTux runs the Xbox Series build of the
 title on a Linux PC under Proton, through the
 [VIctory](https://github.com/Marvisak/VIctory) compatibility layer: it loads
@@ -15,9 +17,23 @@ vkd3d-proton, a launcher for Linux, and settings for a mid-range NVIDIA card.
 > dump of the Xbox Series build. ViceTux is not affiliated with or endorsed by
 > the game's developer or publisher.
 
+Problems and findings go in an [issue](https://github.com/ErRusso/ViceTux/issues/new/choose);
+pull requests are the owner's only and others are closed automatically
+([CONTRIBUTING.md](CONTRIBUTING.md)).
+
+- [Where it stands](#where-it-stands)
+- [What ViceTux fixes for Linux](#what-vicetux-fixes-for-linux)
+- [Getting started](#getting-started)
+- [Known problems](#known-problems)
+- [Troubleshooting](#troubleshooting)
+- [How this tree is built](#how-this-tree-is-built)
+- [Credits](#credits)
+- [License](#license)
+
 ## Where it stands
 
-Measured on the PC it is tuned on:
+Measured on the reference machine, the one every number in this repository
+comes from:
 
 | | |
 |---|---|
@@ -37,9 +53,14 @@ Measured on the PC it is tuned on:
 
 It plays, but it is not smooth yet. See [Known problems](#known-problems).
 
+| Results | Where |
+|---|---|
+| Frame rate, the frame's parts, memory and the card, per build | [docs/measurements.md](docs/measurements.md) |
+| What each test session played and measured, and how a session is run | [docs/tests.md](docs/tests.md) |
+
 ## What ViceTux fixes for Linux
 
-Each of these was found and measured in a session on the PC above.
+Each of these was found and measured in a session on the reference machine.
 
 | Problem under Proton | Fix |
 |---|---|
@@ -59,14 +80,21 @@ The commits say more about each: `git log upstream/main..`.
 
 ### What you need
 
-- Linux with Steam and **Proton - Experimental** installed (Library → Tools).
-- A GPU with Vulkan 1.3 and mesh shaders: tested on NVIDIA (proprietary
-  driver); AMD on Mesa should work (kroeeee-eeee's fork runs there).
+- Linux with Steam and **Proton Experimental 11.0** installed (Library →
+  Tools; Proton - Experimental).
+- A GPU with **Vulkan 1.3** and **mesh shaders** (`VK_EXT_mesh_shader`):
+  tested on NVIDIA with the proprietary driver **620.73**; AMD on Mesa should
+  work (kroeeee-eeee's fork runs there).
 - **RAM: 32 GB with 8 GB or more of swap.** The title holds 23-27 GB.
 - **An SSD** for at least the hot archives (about 110 GB).
-- Rust (the toolchain is pinned), [`cargo-xwin`](https://github.com/rust-cross/cargo-xwin),
-  `clang`/`lld`, `winetricks`, and for the wineserver `gcc`, `make`, `flex`,
-  `bison`, `autoconf`, `perl`.
+- **Rust 1.98.1**, installed by `rustup` from `rust-toolchain.toml` with the
+  `x86_64-pc-windows-msvc` target (the minimum supported version is 1.88).
+- [`cargo-xwin`](https://github.com/rust-cross/cargo-xwin), which builds the
+  Windows target on Linux: it downloads the MSVC CRT and the Windows SDK on
+  the first build (accept the licence prompt) and needs `clang` (for
+  `clang-cl`) and `lld`.
+- `winetricks`, and for the wineserver `gcc`, `make`, `flex`, `bison`,
+  `autoconf`, `perl`.
 - Your own dump of the title.
 
 ### 1. Build
@@ -78,8 +106,14 @@ cargo install cargo-xwin
 cargo xwin build --locked --profile diag -p victory --features diagnostics --target x86_64-pc-windows-msvc
 ```
 
-The first build downloads the Windows SDK headers and libraries (accept the
-licence prompt).
+`rustup` installs the pinned 1.98.1 toolchain and the MSVC target the first
+time `cargo` runs in the folder. The first build also downloads the Windows SDK
+headers and libraries (accept the licence prompt). A plain build of the
+workspace, as CI checks it:
+
+```sh
+cargo xwin build --locked --target x86_64-pc-windows-msvc --workspace
+```
 
 ### 2. Put the game where it streams fast
 
@@ -166,7 +200,9 @@ Every run writes the layer's log to `~/.local/share/vice-tay/logs/`.
   panel counts only the layer's share), the rest for the desktop. Close the
   browser while playing.
 - **The render resolution is fixed** at 1920×1080 output on the Series S
-  profile: the title's FSR4 build refuses others and crashes.
+  profile: the title's own upscaler refuses other output sizes on that
+  profile and crashes. An upscaler in the layer's present path is
+  [#7](https://github.com/ErRusso/ViceTux/issues/7).
 
 ## Troubleshooting
 
@@ -181,10 +217,14 @@ Every run writes the layer's log to `~/.local/share/vice-tay/logs/`.
 
 ## How this tree is built
 
-ViceTux carries the whole history of the trees it comes from. Upstream work
-from [TaynanGT/Vice-Tay](https://github.com/TaynanGT/Vice-Tay) is merged as
-it lands, and the Linux changes are commits on top. The upstream README, with
-its Windows instructions and measurements, is
+```
+Marvisak/VIctory ──► TaynanGT/Vice-Tay (Windows, RTX 4090) ──► ErRusso/ViceTux (Linux, Proton)
+                     kroeeee-eeee/VIctory-Linux-Proton-Wine (Linux fixes) ──┘
+```
+
+Upstream work from [TaynanGT/Vice-Tay](https://github.com/TaynanGT/Vice-Tay)
+is merged as it lands, and the Linux changes are commits on top. The upstream
+README, with its Windows instructions and measurements, is
 [docs/README-vice-tay.md](docs/README-vice-tay.md); how the layer works:
 [docs/architecture.md](docs/architecture.md).
 
@@ -207,6 +247,9 @@ This is other people's work with Linux fixes on top:
 
 ## License
 
-GPL-3.0-or-later, as VIctory. See [LICENSE](LICENSE); the one file it does not
-cover is named in [docs/asset-policy.md](docs/asset-policy.md). The wineserver
-patch in `linux/wineserver/` applies to Wine (LGPL-2.1-or-later).
+GPL-3.0-or-later, as VIctory. See [LICENSE](LICENSE) and [NOTICE](NOTICE);
+the one file it does not cover is named in
+[docs/asset-policy.md](docs/asset-policy.md). The wineserver patch in
+`linux/wineserver/` applies to Wine (LGPL-2.1-or-later). The crates it builds
+with and their licences: [THIRD_PARTY.md](THIRD_PARTY.md). Security reports:
+[SECURITY.md](SECURITY.md).
