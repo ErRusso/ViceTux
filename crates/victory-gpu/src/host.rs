@@ -9525,6 +9525,8 @@ impl Meter {
             }
             crate::watch::regions_line();
             #[cfg(feature = "diagnostics")]
+            crate::memory::structures_line();
+            #[cfg(feature = "diagnostics")]
             crate::timeline::virtual_queries_line(ms * frames / 1000.0);
             let dropped = crate::draw::take_dropped() as f64 / frames;
             let indirect = crate::list::take_indirect() as f64 / frames;

@@ -397,6 +397,12 @@ pub(crate) fn builder_off_for_run(why: &'static str) {
 #[cfg(windows)]
 static BUILDER_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Whether the builder is off for the rest of the run ([`builder_off_for_run`]).
+#[cfg(all(windows, feature = "diagnostics"))]
+pub(crate) fn builder_off() -> bool {
+    BUILDER_OFF.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// At a dispatch of a builder pipeline: whether the builder runs (see
 /// [`Builder`]).
 #[cfg(windows)]

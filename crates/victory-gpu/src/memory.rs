@@ -964,7 +964,7 @@ pub(crate) fn ready(
     }
     #[cfg(feature = "diagnostics")]
     if use_ != Use::Reads {
-        m.trace.dispatch(frame, list, addresses, written, constants, threads);
+        m.trace.dispatch(frame, list, written, constants, threads);
     }
     let builds = use_ != Use::Reads;
     if builds && sizes_wait() && asks_size(written, constants, threads) {
@@ -1101,6 +1101,8 @@ pub(crate) fn ready(
         list.keep(&m.faults.0);
         #[cfg(feature = "diagnostics")]
         m.dump(list, addresses);
+        #[cfg(feature = "diagnostics")]
+        m.read_headers(list);
     }
     #[cfg(feature = "diagnostics")]
     if use_ == Use::Reads {
@@ -1114,23 +1116,74 @@ pub(crate) fn ready(
     })
 }
 
-/// `VICTORY_BVH_TRACE=1`: the sizes the builder is asked for (its program of
-/// one thread that stores a structure's compacted size) and when title memory
-/// has them, and the copies to a place of that size.
+/// `VICTORY_BVH_TRACE=1` (#6): every ask for a structure's compacted size
+/// (the builder's program of one thread that stores it) with its list and
+/// frame; when the size came into its slot, how many frames after; every
+/// copy of a structure, whether its size had come by then; and, read back
+/// from the card a few frames after each copy, the header at the copy's
+/// destination, with the live structures that copy landed over
+/// ([`structures`]). Nothing is refused: what is traced runs as without it.
+#[cfg(feature = "diagnostics")]
+mod structures;
+
+/// Diagnostics, once a second while the builder is asked for (#6): the
+/// card memory of title memory by address against `VICTORY_MEMORY_CARD_MB`
+/// and whether the builder runs; with `VICTORY_BVH_TRACE=1` also the
+/// copies recorded before their size came, those that landed over live
+/// structures, destinations without a header (since the start) and the
+/// live structures now.
+#[cfg(feature = "diagnostics")]
+pub(crate) fn structures_line() {
+    if !crate::pipeline::builder_wanted() {
+        return;
+    }
+    let traced = trace::on()
+        .then(|| {
+            let m = MEMORY.lock().unwrap_or_else(|e| e.into_inner());
+            m.as_ref().map(|m| (m.trace.counts, m.trace.live()))
+        })
+        .flatten();
+    let [raced, over, none] = traced.map_or([0; 3], |t| t.0);
+    tracing::info!(
+        "structures card_mb={} limit_mb={} builder={} raced={raced} overlaps={over} no_header={none} live={}",
+        crate::shadow::by_address_card_bytes() >> 20,
+        crate::shadow::by_address_card_limit() >> 20,
+        if crate::pipeline::builder_off() {
+            "off"
+        } else {
+            "on"
+        },
+        traced.map_or(0, |t| t.1)
+    );
+}
+
 #[cfg(feature = "diagnostics")]
 mod trace {
+    use super::structures::{Copied, Extents, HEADER, Seen, Sized, Sizes};
     use super::*;
+
+    /// Headers read back at most, a frame.
+    const HEADERS: usize = 256;
+    /// Frames after their list's first use that the headers are read.
+    const LATER: u64 = 3;
 
     #[derive(Default)]
     pub(super) struct Trace {
-        /// Frame, where the size goes, the structure, what title memory had.
-        asked: Vec<(u64, u64, u64, u64)>,
-        /// By structure, what its size was when last seen to change.
-        sizes: HashMap<u64, (u64, u64)>,
+        sizes: Sizes,
+        extents: Extents,
+        /// Copies not read back yet: the frame, the destination.
+        due: Vec<(u64, u64)>,
+        /// Headers being read back: the frame they can be read in, the
+        /// buffer and its mapping, and the copies (frame, destination) in
+        /// its order.
+        reading: Vec<(u64, ID3D12Resource, usize, Vec<(u64, u64)>)>,
+        /// Since the start: copies recorded before their size came, copies
+        /// landed over live structures, destinations without a header.
+        pub(super) counts: [u64; 3],
         said: u32,
     }
 
-    fn on() -> bool {
+    pub(super) fn on() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ON.get_or_init(|| std::env::var_os("VICTORY_BVH_TRACE").is_some_and(|v| v == "1"))
     }
@@ -1141,11 +1194,36 @@ mod trace {
         u64::from_le_bytes(b)
     }
 
+    /// The builder's copy of a structure: 32 threads, the source and the
+    /// destination as its two written views, both outside title buffers.
+    pub(super) fn copies(written: &[u64], threads: Option<[u32; 3]>) -> Option<(u64, u64)> {
+        match *written {
+            [from, to]
+                if threads == Some([32, 1, 1])
+                    && [from, to]
+                        .iter()
+                        .all(|&a| a >= 1 << 32 && crate::shadow::in_buffer(a, 1).is_none()) =>
+            {
+                Some((from, to))
+            }
+            _ => None,
+        }
+    }
+
     impl Trace {
+        /// Live structures now.
+        pub(super) fn live(&self) -> usize {
+            self.extents.len()
+        }
+
         fn say(&mut self, text: String) {
             self.said += 1;
             if self.said < 6000 {
                 tracing::info!("bvh trace: {text}");
+            } else if self.said == 6000 {
+                tracing::info!(
+                    "bvh trace: no more lines (6000); the counts go on in the structures line"
+                );
             }
         }
 
@@ -1153,21 +1231,59 @@ mod trace {
             if !on() {
                 return;
             }
-            let mut gone = Vec::new();
-            for i in 0..self.asked.len() {
-                let (then, at, structure, was) = self.asked[i];
-                let now = value(at);
-                if now != was {
-                    self.sizes.insert(structure, (now, frame));
-                    gone.push(i);
-                    self.say(format!("frame {frame}: size of {structure:#x} at {at:#x} asked in {then}: {was:#x} -> {now:#x}"));
-                } else if frame > then + 60 {
-                    gone.push(i);
-                    self.say(format!("frame {frame}: size of {structure:#x} at {at:#x} asked in {then}: still {was:#x}"));
-                }
+            for (structure, seen) in self.sizes.look(frame, value) {
+                let text = match seen {
+                    Seen::Came(l) => format!(
+                        "frame {frame}: size of {structure:#x} at {:#x} asked in {} (list {:x}): {:#x} -> {:#x}, {} frames after",
+                        l.ask.slot,
+                        l.ask.frame,
+                        l.ask.list,
+                        l.ask.before,
+                        l.size,
+                        frame - l.ask.frame
+                    ),
+                    Seen::NotCome(a) => format!(
+                        "frame {frame}: size of {structure:#x} at {:#x} asked in {} (list {:x}): still {:#x}",
+                        a.slot, a.frame, a.list, a.before
+                    ),
+                };
+                self.say(text);
             }
-            for i in gone.into_iter().rev() {
-                self.asked.swap_remove(i);
+            let ready: Vec<_> = {
+                let (now, later): (Vec<_>, Vec<_>) =
+                    self.reading.drain(..).partition(|r| r.0 <= frame);
+                self.reading = later;
+                now
+            };
+            for (_, _buffer, data, copies) in ready {
+                for (n, (copied, at)) in copies.into_iter().enumerate() {
+                    let mut bytes = [0u8; HEADER];
+                    // SAFETY: the mapping holds a header for each copy; the
+                    // list that read them ran frames ago.
+                    unsafe {
+                        std::ptr::copy_nonoverlapping(
+                            (data + n * HEADER) as *const u8,
+                            bytes.as_mut_ptr(),
+                            HEADER,
+                        )
+                    };
+                    match self.extents.copied(copied, at, &bytes) {
+                        Copied::NoHeader(dword) => {
+                            self.counts[2] += 1;
+                            self.say(format!("frame {copied}: no structure's header at the copy's destination {at:#x} (dword 0 {dword:#x})"));
+                        }
+                        Copied::Placed { end, over } => {
+                            for (start, live) in over {
+                                self.counts[1] += 1;
+                                self.say(format!(
+                                    "frame {copied}: overlap: the copy to {at:#x}..{end:#x} lands over the live structure {start:#x}..{:#x} \
+                                     copied in frame {} (version {:#x}, {} nodes, {} elements, bounds {:?}); not refused",
+                                    live.end, live.frame, live.header.version, live.header.nodes, live.header.elements, live.header.bounds
+                                ));
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -1175,7 +1291,6 @@ mod trace {
             &mut self,
             frame: u64,
             list: &HostList,
-            addresses: &[u64],
             written: &[u64],
             constants: &[u32],
             threads: Option<[u32; 3]>,
@@ -1183,7 +1298,6 @@ mod trace {
             if !on() {
                 return;
             }
-            let _ = addresses;
             let list = std::ptr::from_ref(list) as usize & 0xFFFF_FFFF;
             if threads == Some([1, 1, 1])
                 && let [lo, hi, mode, ..] = *constants
@@ -1196,15 +1310,108 @@ mod trace {
                 let was = value(at);
                 self.say(format!("frame {frame} list {list:x}: asks mode {mode} of {structure:#x} to {at:#x}, there {was:#x}"));
                 if mode == 1 {
-                    self.asked.push((frame, at, structure, was));
+                    self.sizes.ask(frame, list, at, structure, was);
                 }
-            } else if threads == Some([32, 1, 1])
-                && let [from, to] = *written
-                && [from, to].iter().all(|&a| a >= 1 << 32 && crate::shadow::in_buffer(a, 1).is_none())
-            {
-                let known = self.sizes.get(&from).copied();
-                self.say(format!("frame {frame} list {list:x}: copies {from:#x} to {to:#x} constants {:x?}, its size was {known:x?}", &constants[..constants.len().min(4)]));
+            } else if let Some((from, to)) = copies(written, threads) {
+                let text = match self.sizes.copy(from) {
+                    Sized::Landed(l) => format!(
+                        "its size {:#x} came in {} ({} frames after the ask in {}, slot {:#x})",
+                        l.size,
+                        l.frame,
+                        l.frame - l.ask.frame,
+                        l.ask.frame,
+                        l.ask.slot
+                    ),
+                    Sized::Pending(a) => {
+                        self.counts[0] += 1;
+                        format!(
+                            "before its size came: asked in {} (list {:x}, {} frames ago) at {:#x}, which still holds {:#x}",
+                            a.frame,
+                            a.list,
+                            frame - a.frame,
+                            a.slot,
+                            a.before
+                        )
+                    }
+                    Sized::NeverAsked => "its size not asked while traced".into(),
+                };
+                self.say(format!(
+                    "frame {frame} list {list:x}: copies {from:#x} to {to:#x} constants {:x?}, {text}",
+                    &constants[..constants.len().min(4)]
+                ));
+                if self.due.len() < 4 * HEADERS {
+                    self.due.push((frame, to));
+                }
             }
+        }
+    }
+
+    impl Memory {
+        /// At a list's first use: the headers at the destinations of the
+        /// copies of earlier frames are copied into memory of ours, read
+        /// [`LATER`] frames on. Destinations without a page held are left.
+        pub(super) fn read_headers(&mut self, list: &HostList) {
+            if !on() {
+                return;
+            }
+            let frame = self.frame;
+            let (now, later): (Vec<_>, Vec<_>) =
+                self.trace.due.drain(..).partition(|d| d.0 < frame);
+            self.trace.due = later;
+            let mut copies: Vec<(u64, u64, usize, u64)> = Vec::new();
+            for (copied, at) in now.into_iter().take(HEADERS) {
+                let Some(held) = self.pages.get(&(at / PAGE)) else {
+                    continue;
+                };
+                if at % PAGE > PAGE - HEADER as u64 {
+                    continue;
+                }
+                let offset =
+                    (held.at - self.copies[held.copy].span().0 as usize) as u64 + at % PAGE;
+                copies.push((copied, at, held.copy, offset));
+            }
+            if copies.is_empty() {
+                return;
+            }
+            let Some(host) = host() else { return };
+            let Some((to, data)) = host.shared_buffer((copies.len() * HEADER) as u64) else {
+                return;
+            };
+            let mut sources: Vec<usize> = copies.iter().map(|c| c.2).collect();
+            sources.sort_unstable();
+            sources.dedup();
+            let barriers = |before, after| -> Vec<D3D12_RESOURCE_BARRIER> {
+                sources
+                    .iter()
+                    .map(|&n| super::dump::turn(&self.copies[n].buffer, before, after))
+                    .collect()
+            };
+            // SAFETY: an open list; live buffers; each region lies in its copy
+            // and in `to`.
+            unsafe {
+                list.list.ResourceBarrier(&barriers(
+                    D3D12_RESOURCE_STATE_COMMON,
+                    D3D12_RESOURCE_STATE_COPY_SOURCE,
+                ));
+                for (n, &(_, _, copy, offset)) in copies.iter().enumerate() {
+                    list.list.CopyBufferRegion(
+                        &to,
+                        (n * HEADER) as u64,
+                        &self.copies[copy].buffer,
+                        offset,
+                        HEADER as u64,
+                    );
+                }
+                list.list.ResourceBarrier(&barriers(
+                    D3D12_RESOURCE_STATE_COPY_SOURCE,
+                    D3D12_RESOURCE_STATE_COMMON,
+                ));
+            }
+            list.keep(&to);
+            let order = copies.into_iter().map(|c| (c.0, c.1)).collect();
+            self.trace
+                .reading
+                .push((frame + LATER, to, data as usize, order));
         }
     }
 }
@@ -1241,7 +1448,7 @@ mod dump {
         FOLDER.get_or_init(|| std::env::var_os("VICTORY_MEMORY_DUMP").map(Into::into)).as_ref()
     }
 
-    fn turn(buffer: &ID3D12Resource, before: D3D12_RESOURCE_STATES, after: D3D12_RESOURCE_STATES) -> D3D12_RESOURCE_BARRIER {
+    pub(super) fn turn(buffer: &ID3D12Resource, before: D3D12_RESOURCE_STATES, after: D3D12_RESOURCE_STATES) -> D3D12_RESOURCE_BARRIER {
         D3D12_RESOURCE_BARRIER {
             Type: D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
             Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
