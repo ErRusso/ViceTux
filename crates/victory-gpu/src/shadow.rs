@@ -263,6 +263,12 @@ static CARD_BYTES: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 /// Bytes of title-memory-by-address (RT BVH) arenas placed in local VRAM.
 static BY_ADDRESS_CARD_BYTES: AtomicU64 = AtomicU64::new(0);
 
+/// [`BY_ADDRESS_CARD_BYTES`] now.
+#[cfg(feature = "diagnostics")]
+pub(crate) fn by_address_card_bytes() -> u64 {
+    BY_ADDRESS_CARD_BYTES.load(Ordering::Relaxed)
+}
+
 /// Local-VRAM buffer breakdown for the HUD: `[card_buffers_and_windows, bvh_arenas]`.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn vram_breakdown() -> [u64; 2] {
