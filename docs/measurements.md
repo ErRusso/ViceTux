@@ -152,3 +152,60 @@ from the runs without it; the control (`13fa904`) has no counter. Acceptance
 | control `13fa904` | unset | | | | | | | | | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | P1 | unset | | | | | | | | | | n/a | n/a | n/a | n/a | n/a | n/a |
 | P1 | `1` | | | | | | | | | | | | | | | |
+
+## Pipelines (P2)
+
+With `VICTORY_FRAME_PARTS=1`, a second line follows the `parts` line each
+second, on the meter thread (#5). The `parts` line is unchanged.
+
+```
+pipelines total=<n> hit=<n> miss=<n> translate_us=<n> warm=<n>
+```
+
+Over the second before the line, not per frame: shaders looked up in the
+translation cache (`total`), found there (`hit`), translated (`miss`); the
+microseconds spent translating, all threads together (per shader:
+`translate_us / miss`); and title pipelines started early because an
+earlier run's list named them (`warm`, the warm-up of loading). Unset: no line
+and no translation is timed.
+
+Translations are keyed (`victory_pipeline::Translation`) by the container's
+bytes, the translator (`TRANSLATOR_VERSION`, or its sources with
+`VICTORY_SHADER_KEY=source`), the shader model every translation targets
+(`TARGET_SHADER_MODEL`, 6.6), and the emit options and host settings. The
+first run of this build translates every shader again, once.
+
+### Producing it
+
+As for the parts line; the load is timed from start to the first world line:
+
+```sh
+cargo build --profile diag -p victory --features diagnostics
+scripts/play-linux.sh VICTORY_FRAME_PARTS=1
+```
+
+Sums over a run's log (`<log>`), the whole load included:
+
+```sh
+grep -o 'pipelines total=.*' <log> | awk '{
+  for (i = 2; i <= NF; i++) { split($i, kv, "="); sum[kv[1]] += kv[2] }
+} END {
+  printf "total %d hit %d miss %d warm %d translate_ms %.0f per_miss_ms %.2f\n",
+    sum["total"], sum["hit"], sum["miss"], sum["warm"], sum["translate_us"] / 1000,
+    sum["miss"] ? sum["translate_us"] / 1000 / sum["miss"] : 0
+}'
+```
+
+### Results
+
+Reference machine as above, filled in by the operator. A cold cache is an empty
+cache folder (or the first run of this build); a warm one is the run after.
+Acceptance (#5): load to world under 60 s both ways, no `lost-pipelines.txt`
+after a full session.
+
+| Build | cache | load to world (s) | total | hit | miss | translate (ms) | per miss (ms) | warm | pipelines lost |
+|---|---|---|---|---|---|---|---|---|---|
+| control `13fa904` | cold | | n/a | n/a | n/a | n/a | n/a | n/a | |
+| control `13fa904` | warm | | n/a | n/a | n/a | n/a | n/a | n/a | |
+| P2 | cold | | | | | | | | |
+| P2 | warm | | | | | | | | |
