@@ -4748,6 +4748,9 @@ mod tests {
             // SAFETY: each address is inside its committed read-write page.
             unsafe { (at as *mut u8).write_volatile(1) };
         }
+        // An ordinary commit is seen once the remembered holes are asked again, every 8
+        // presented frames (`UNCOMMITTED`, `uncommitted_end`): turn that epoch, as a present would.
+        UNCOMMITTED.lock().unwrap_or_else(|e| e.into_inner()).1 = u64::MAX;
         assert_eq!(refresh(), [early / PAGE, late / PAGE]);
     }
 
