@@ -8,6 +8,15 @@ body:
       description: Give the commit from `git rev-parse --short HEAD` or the release name. Include `diag` or `release` if known.
     validations:
       required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Console profile
+      options:
+        - series-s
+        - series-x
+    validations:
+      required: true
   - type: input
     id: hardware
     attributes:
@@ -34,3 +43,5 @@ body:
       label: Diagnostic excerpt
       description: Paste a few lines from the frame or memory report around the problem. For gradual slowdowns, an early and a late sample help. Remove personal paths and account identifiers.
       render: text
+    validations:
+      required: true

@@ -1,0 +1,47 @@
+name: Build or install problem
+description: ViceTux does not build, the wineserver does not build, or the launcher cannot set up its Proton prefix.
+labels: ["platform: linux"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing, see the README's Getting started and Troubleshooting sections.
+        Remove personal paths and account identifiers from everything you paste.
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and version
+      placeholder: Arch Linux, kernel 7.3
+    validations:
+      required: true
+  - type: input
+    id: glibc
+    attributes:
+      label: glibc version
+      description: The output of `ldd --version | head -1`.
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Build commit
+      description: The output of `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: textarea
+    id: xwin
+    attributes:
+      label: cargo xwin output
+      description: The command you ran and its first error block (`cargo xwin build --locked --target x86_64-pc-windows-msvc ...`).
+      render: text
+  - type: textarea
+    id: wineserver
+    attributes:
+      label: linux/wineserver/build.sh output
+      description: If the wineserver step failed, its output from the first error on.
+      render: text
+  - type: textarea
+    id: prefix
+    attributes:
+      label: Wine prefix notes
+      description: Anything about the launcher's prefix (`~/.local/share/vice-tay/prefix`), `d3dcompiler_47`, winetricks, or a Proton other than Proton Experimental.

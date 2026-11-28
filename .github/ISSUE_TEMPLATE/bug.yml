@@ -1,0 +1,63 @@
+name: Bug report
+description: Something breaks while running the title under ViceTux (a crash, a missing pass, a hang).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are the only way to contribute here: pull requests from anyone but the owner are closed automatically (see CONTRIBUTING.md).
+        Never attach game files, screenshots of the game, shader dumps or anything else taken from the title.
+  - type: input
+    id: build
+    attributes:
+      label: Build commit
+      description: The output of `git rev-parse --short HEAD`, and `diag` or `release`.
+      placeholder: a52982b, diag
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Console profile
+      options:
+        - series-s
+        - series-x
+    validations:
+      required: true
+  - type: input
+    id: proton
+    attributes:
+      label: Proton version
+      description: As shown in Steam, or the launcher's first lines.
+      placeholder: Proton Experimental 11.0-20261112
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      placeholder: RTX 4060 8 GB, NVIDIA 620.73
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What breaks
+      description: What you did, what you expected, what happened instead. Launcher options and `VICTORY_*` switches you set.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: |
+        From the run's file in `~/.local/share/vice-tay/logs/` (the launcher keeps one per run): the lines around the failure, and the last lines if it crashed. Remove personal paths and account identifiers.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: lost
+    attributes:
+      label: lost-pipelines.txt
+      description: If geometry or effects are missing, paste the file from the pipeline cache folder, if it exists, and the log lines that say "a pipeline worker died".
+      render: text
