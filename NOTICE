@@ -1,0 +1,49 @@
+ViceTux
+=======
+
+First-party code
+----------------
+
+The code of this repository (every crate under `crates/`, `apps/` and
+`xtask/`, the scripts under `scripts/` and `linux/wineserver/build.sh`, and
+the documents) is licensed under the GNU General Public License, version 3
+or (at your option) any later version: GPL-3.0-or-later. The licence text is
+in `LICENSE`. Each first-party Rust file carries the SPDX identifier
+`GPL-3.0-or-later`.
+
+Wine patch (LGPL-2.1-or-later)
+------------------------------
+
+`linux/wineserver/wineserver-view-tree.diff` is a patch to Wine, not part of
+the first-party code. It modifies Wine's `server/mapping.c` and is licensed
+as Wine is, under the GNU Lesser General Public License, version 2.1 or (at
+your option) any later version: LGPL-2.1-or-later. `linux/wineserver/build.sh`
+applies it to the Wine source of the user's installed Proton and builds the
+server on the user's machine; no Wine binary is part of this repository.
+The patch comes from kroeeee-eeee/VIctory-Linux-Proton-Wine-7900XT-XTX.
+
+Code following other projects
+-----------------------------
+
+`crates/victory-formats/src/texture.rs` follows AMD's address library
+(addrlib, as shipped in Mesa under `src/amd/addrlib`) and keeps its MIT
+notice at the top of the file.
+
+Third-party crates
+------------------
+
+The Rust crates this workspace builds with are listed with their licences in
+`THIRD_PARTY.md`, generated from `Cargo.lock`. All are compatible with
+GPL-3.0-or-later; `cargo deny check licenses` (`deny.toml`) enforces it in CI.
+
+The asset-policy exception
+--------------------------
+
+One file in this repository is not first-party work and is not covered by
+the licence above: `crates/victory-formats/src/bcpack-tables.bin`, the
+constant tables of the BCPack format (entropy models, index rank tables,
+control codes, per-format dictionaries). A BCPack stream cannot be decoded
+without exactly these tables. They ship by the project owner's decision
+(2026-11-23), entered as the only exception in `xtask/src/policy.rs`; see
+`docs/asset-policy.md`. Nothing else from the game, or from any other
+proprietary source, is in this repository.
