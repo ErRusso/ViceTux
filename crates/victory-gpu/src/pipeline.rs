@@ -861,6 +861,26 @@ mod make;
 #[cfg(windows)]
 mod pool;
 
+/// With `VICTORY_FRAME_PARTS=1`, beside the `parts` line once a second
+/// (#5): over the second before it, shaders looked up in the translation
+/// cache (`total`), found there (`hit`), translated (`miss`), the
+/// microseconds spent translating on all threads, and title pipelines
+/// started early from the list of earlier runs (`warm`).
+#[cfg(windows)]
+pub(crate) fn meter_line() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LAST: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+    let (hits, misses) = crate::shader_cache::counts();
+    let now = [hits, misses, library::EARLY.load(Ordering::Relaxed)];
+    let [hit, miss, warm]: [u64; 3] =
+        std::array::from_fn(|i| now[i] - LAST[i].swap(now[i], Ordering::Relaxed).min(now[i]));
+    tracing::info!(
+        "pipelines total={} hit={hit} miss={miss} translate_us={} warm={warm}",
+        hit + miss,
+        crate::shader_cache::take_translate_us()
+    );
+}
+
 /// Lets the pipeline library's mapped file go from memory when no pipeline
 /// has loaded for a while (`library::trim`); called by the host's sweep.
 #[cfg(windows)]
