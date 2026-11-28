@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! `victory replay`: a captured frame run again (docs/replay.md).
 
 use std::path::PathBuf;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The title's buffer copies, done on the card at their place in the list
 //! (`VICTORY_COPIES_IN_PLACE`, on by default; `0`: all at submission, on the
 //! CPU, as before).

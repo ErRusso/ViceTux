@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics (`VICTORY_IMAGE_WATCH`; off by default): words of the title's
 //! image, logged once a second, for what a launch's own counters say (how
 //! much of its streaming memory it uses, whether an allocation failed) where

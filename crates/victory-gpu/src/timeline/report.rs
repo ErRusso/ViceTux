@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! What was recorded, put in order: the Chrome trace, and the text summary
 //! with the chain each present came out of.
 

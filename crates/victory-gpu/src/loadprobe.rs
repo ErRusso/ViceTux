@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Helpers for the `#[ignore]`d load tests (`cargo test -- --ignored`): the
 //! process's private memory, as the title's memory line reports it.
 

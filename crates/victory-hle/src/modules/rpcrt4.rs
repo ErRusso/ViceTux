@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! `rpcrt4.dll`: the GUID calls a title loads the RPC runtime for.
 //!
 //! The runtime itself is not passed through (its own `ws2_32` imports would

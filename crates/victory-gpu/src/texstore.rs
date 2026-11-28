@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! A store of the larger levels of textures the title streams
 //! (`VICTORY_TEXTURE_STORE=<folder>`; off).
 //!

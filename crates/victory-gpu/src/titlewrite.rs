@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The title's writes into guarded view memory that do not go through a
 //! fault that opens the block (`crate::watch`): its bytes are put in through
 //! our own view of the same pages (`crate::inplace`), which no guard covers,

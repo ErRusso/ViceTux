@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Every `VICTORY_*` switch the documents name is read by the code (#49).
 //!
 //! A switch is read through a string literal of its whole name

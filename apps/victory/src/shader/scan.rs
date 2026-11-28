@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! File discovery shared by `shader-info` and `shaders`.
 
 use std::fmt;

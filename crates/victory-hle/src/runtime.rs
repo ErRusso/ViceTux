@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Process-wide state the implementations need.
 
 use std::path::{Path, PathBuf};

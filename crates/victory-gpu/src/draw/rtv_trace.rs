@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Optional comparison of the color views actually passed to OMSetRenderTargets
 //! with the formats declared by the graphics PSO of a recorded draw.
 

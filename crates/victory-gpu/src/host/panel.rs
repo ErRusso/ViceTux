@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics: the run's numbers on the picture (`VICTORY_PANEL=1`; off by
 //! default; F3 shows and hides it while our window has the focus): a sleek
 //! dark HUD in the upper left corner with large coloured FPS, live frame-time

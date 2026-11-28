@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Memory `allocate_upload` (`list.rs`) hands out: the title's CPU writes
 //! it and its shaders read it at the same address (the structure builder's
 //! instance descriptions lie there).

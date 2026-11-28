@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Small D3D12 helpers the recorder and the replayer share.
 
 use windows::Win32::Foundation::HANDLE;

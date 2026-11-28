@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Pass-through to the host's own implementation of shared APIs.
 
 use victory_pe::ImportSymbol;

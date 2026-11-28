@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics (`VICTORY_UPCOPY_CHECK=1`; off by default): whether what goes
 //! up to a copy in the card's memory is older than what the card holds.
 //!

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Run with `cargo run --release -p victory-formats --example texture_layout_bench`.
 
 use std::hint::black_box;

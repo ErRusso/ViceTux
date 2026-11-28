@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Where the user's files live.
 //!
 //! Resolution order for each value: environment variable, then the config

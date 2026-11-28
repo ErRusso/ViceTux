@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! What changed on the CPU's side of copies in the card's memory goes up on
 //! a copy queue of its own (`VICTORY_UP_QUEUE=1`; off by default; A/B-able
 //! with `VICTORY_AB=<s>,VICTORY_UP_QUEUE`).

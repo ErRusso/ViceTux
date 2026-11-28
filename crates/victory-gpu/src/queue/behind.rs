@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Submissions prepared and sent by a thread of ours, in order, instead of by
 //! the thread of the title that submits them (`VICTORY_ASYNC_SUBMIT=1`).
 //!

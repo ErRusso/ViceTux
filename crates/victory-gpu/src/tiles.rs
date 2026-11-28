@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Levels on demand: host copies of title textures that take the card's
 //! memory level by level, as the title holds the levels.
 //!

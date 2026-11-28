@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The frame recorder and replayer on the PC's own adapter (skipped without
 //! one): a small program with clears, indirect draws of textures picked from
 //! a heap, compute, buffers the CPU changes between submissions, descriptors

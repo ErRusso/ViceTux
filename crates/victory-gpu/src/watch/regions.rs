@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The region tree (`VICTORY_REGION_TREE=1`, #4): what `VirtualQuery` said
 //! of title view memory, kept so that [`super::is_view`] asks the system once
 //! per view instead of at every asking of a copy's range.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Counts of a module's instructions by kind (a diagnostic): what a
 //! translated program costs before the driver's compiler sees it.
 //!

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! How long textures take to be shown as the title asks (always counted; a
 //! line every few seconds with the memory lines): from the moment a title
 //! slot of a texture picked by index is written (or its memory is mapped or

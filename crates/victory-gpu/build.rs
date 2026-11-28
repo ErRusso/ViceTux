@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Fingerprints the shader translator, so that cached translations
 //! (`src/shader_cache.rs`) last until the translator itself changes and not
 //! only until the next build of anything.

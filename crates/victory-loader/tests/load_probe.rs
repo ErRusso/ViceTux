@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! End-to-end: prepare, load, bind and call into a stand-in title
 //! (tests/fixtures/hle-probe), without any game data.
 #![cfg(windows)]

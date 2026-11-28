@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! How imports get their addresses.
 
 use victory_pe::ImportSymbol;

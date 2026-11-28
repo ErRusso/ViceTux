@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! XGameSave: the user's game saves, kept on the host under the title's
 //! data directory, next to persistent local storage (`runtime::Title::
 //! saves`), never in the cache. A provider is a folder per user and

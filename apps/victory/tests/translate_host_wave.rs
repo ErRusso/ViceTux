@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #[path = "../src/translate/host_wave.rs"]
 mod host_wave;
 

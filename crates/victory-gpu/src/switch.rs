@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The `VICTORY_*` on/off switches (`VICTORY_D3D12_DEBUG=1` and its siblings).
 
 use std::ffi::OsStr;

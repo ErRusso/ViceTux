@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Pieces of card copies that came down while a later flight was writing
 //! them (`VICTORY_FETCH_CHECK`, with `VICTORY_RELAY_COPY`).
 //!

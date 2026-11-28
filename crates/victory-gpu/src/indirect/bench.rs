@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! A frame's worth of one-record indirect draws on the host GPU, clamped one
 //! at a time and in windows, recorded as `main` does (the scratch buffer
 //! back to the common state after every execution, the clamp charging the

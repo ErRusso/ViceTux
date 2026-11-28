@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Root signatures.
 //!
 //! Serializing goes to the host's `D3D12SerializeRootSignature` (or its

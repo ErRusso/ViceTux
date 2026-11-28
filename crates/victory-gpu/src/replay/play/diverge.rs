@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Where identical runs of a frame part: every list is run several times
 //! from the very same memory (what the frame writes is put back before each,
 //! and everything before it was run once), so what differs after it was made

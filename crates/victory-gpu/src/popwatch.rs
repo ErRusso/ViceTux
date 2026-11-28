@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics: textures that pop. `VICTORY_POP_WATCH=<from>-<to>[,<from>-<to>..]`
 //! (seconds since the start): every presented frame in those times is read
 //! back, made small on a thread of its own and compared with its neighbours,

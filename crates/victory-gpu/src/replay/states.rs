@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The states textures are in, as lists that ran left them: from the
 //! barriers, the copies that promote a texture out of the common state, and
 //! the decay at the end of a submission. Buffers are in the common state

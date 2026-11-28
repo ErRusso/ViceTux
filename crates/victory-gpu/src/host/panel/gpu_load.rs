@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Windows GPU engine utilization for this process and its rendering adapter.
 
 use std::mem::{MaybeUninit, size_of};

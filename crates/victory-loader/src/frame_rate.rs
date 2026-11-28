@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The title's frame rate (`VICTORY_FRAME_INTERVAL_MS`, off without it): the
 //! rate Grand Theft Auto VI asks for is a setting of its own, and two
 //! places in its code are changed at load to read another.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! `victory`: the command-line front end.
 //!
 //! Every command reads the user's own files and writes only to stdout or to

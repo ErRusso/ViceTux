@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Title memory by address, for translated shaders that read and write
 //! through raw 40-bit addresses (`victory_shader::emit::SLOT_MEMORY`: the
 //! console's ray-tracing structure builder and the programs that walk its

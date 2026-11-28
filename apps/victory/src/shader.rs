@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Survey shader containers: bitcode, console additions and native code.
 
 pub(crate) mod scan;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Fingerprint of the translator's own source, for the shader cache key
 //! (`victory-gpu`'s `shader_cache`): a rebuilt executable whose translator did
 //! not change keeps its cached translations. Also lists every `VICTORY_*`

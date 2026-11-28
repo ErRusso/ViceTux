@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostics: how long the card itself works on our submissions, by its own
 //! timestamps (`VICTORY_CARD_SPANS=1`). The clock of the frame line
 //! (`card_clock_line`) counts from the call that sends a submission to the

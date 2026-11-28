@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! List calls that only write down their arguments (`VICTORY_THIN=1`); what
 //! they mean is worked out by threads of ours, beside the title's.
 //!

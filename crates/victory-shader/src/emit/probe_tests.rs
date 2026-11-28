@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Not a test of the translator: what the host's compiler makes of DXIL.
 //! `VICTORY_PROBE=<folder>` and `--ignored probe`: each `.dxil` there (a
 //! compute program with a constant buffer `b0` of four dwords and a raw

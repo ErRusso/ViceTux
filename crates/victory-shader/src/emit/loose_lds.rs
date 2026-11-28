@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The loose-LDS fallback (fork PR #799): console wave64 programs that read and
 //! write LDS inside one lane-branch region, run as two host waves of 32 that
 //! meet only where such a region is entered and left.
