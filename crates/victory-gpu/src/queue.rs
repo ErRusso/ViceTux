@@ -571,6 +571,10 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
         return;
     }
     let _called = crate::timeline::span("the title's ExecuteCommandLists");
+    #[cfg(windows)]
+    if crate::framegen::on() {
+        crate::framegen::submitted();
+    }
     #[cfg(all(windows, feature = "diagnostics"))]
     crate::timeline::title_thread();
     #[cfg(windows)]
@@ -903,6 +907,9 @@ extern "system" fn present(
     #[cfg(all(windows, feature = "diagnostics"))]
     crate::copystat::present_begins();
     let called = crate::timeline::span("the title's Present");
+    // `VICTORY_FSR_FG=1`: the present latency, at the end of this present.
+    #[cfg(windows)]
+    let _latency = crate::framegen::on().then_some(crate::framegen::PresentTimer);
     #[cfg(all(windows, feature = "diagnostics"))]
     crate::timeline::title_thread();
     // Submissions sent to the card and not waited for are settled first,
