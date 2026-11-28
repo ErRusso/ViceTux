@@ -27,6 +27,8 @@ const ALLOWED_NAMES: &[&str] = &[
     "LICENSE",
     "LICENSE-MIT",
     "LICENSE-APACHE",
+    "NOTICE",
+    "CODEOWNERS",
 ];
 // The benchmark documentation still goes through every content check below.
 const ALLOWED_DOCUMENTATION: &[&str] = &["docs/.nojekyll", "docs/index.html"];

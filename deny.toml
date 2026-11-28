@@ -1,0 +1,42 @@
+# cargo-deny: licences, advisories, bans and sources of every crate in
+# Cargo.lock (#10). `cargo deny check` runs in CI (the `Deny` job).
+
+[graph]
+all-features = true
+
+[advisories]
+# The RustSec database, fetched by cargo-deny. An advisory that is not
+# relevant is ignored here with its id and a reason, never silently.
+ignore = []
+
+[licenses]
+# The first-party code is GPL-3.0-or-later (NOTICE); everything it links must
+# be compatible with that. Only these licences are accepted for third-party
+# crates (the workspace's own are not checked, below).
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "Zlib",
+    "Unicode-3.0",
+    "Unlicense",
+    "CC0-1.0",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# The workspace's own crates are not published (`publish = false`).
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between the workspace's own crates.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
