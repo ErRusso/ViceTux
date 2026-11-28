@@ -92,18 +92,29 @@ after it was given them as an unordered access view.
 | variable | does |
 |---|---|
 | `VICTORY_BVH_BUILDER=1` | the builder's stages run |
+| `VICTORY_RT_SHADOWS` | unset: the three shadow trace programs left out under Wine unless the builder runs; `0` left out everywhere; `1` traced; `2` the builder runs and they are left out (the bounced light without the shadows). Another value warns once and is the default |
 | `VICTORY_BVH_FENCES=0` | no fences around the builder's buffer atomics (beloooo's 72e748ea has them too) |
 | `VICTORY_BVH_SIZES_WAIT=1` | submissions that ask for structures' sizes are waited for (off: no help, slow) |
 | `VICTORY_BVH_BOUNDS=0` | the builder's accesses are not bounded |
-| `VICTORY_BVH_TRACE=1` | logs what sizes are asked, when they came, and the copies (diagnostics) |
+| `VICTORY_BVH_TRACE=1` | logs every ask for a compacted size (list, frame, slot, what it held), when the size came (frames after), every copy and whether its size had come by then; reads back the header at each copy's destination a few frames later and logs every copy that landed over a live structure (diagnostics; nothing is refused) |
 | `VICTORY_BVH_QUARANTINE=1` | nothing it stores comes back to title memory |
 | `VICTORY_BVH_FAULTS_ALL=<n>` | pages taken from faults in all (2048). Do not raise it: run rtf-2 (no bound) gave every committed page a copy, still had 110-730 faulted pages a frame of memory that is not the title's, and filled the 3 GiB of pages in 4 minutes (reports/RT-FLICKER.md) |
-| `VICTORY_MEMORY_CARD_MB` | the most of it on the card (4096) |
+| `VICTORY_MEMORY_CARD_MB` | the most of it on the card (4096); past it the rest is in the PC's memory as before, and the builder is off for the rest of the run (one line) |
 | `VICTORY_MEMORY_DUMP=<folder>` | a file `go` there writes the arenas out (diagnostics) |
 | `VICTORY_UPLOAD_LOW=0`, `VICTORY_LENT_HEAP=0` | lists' upload memory above 2^40, no view heap for lists without one, as before |
 
 Every ten seconds the log has a line "title memory by address: ..." with pages,
-dispatches, faults and what came.
+dispatches, faults and what came. In diagnostics builds, while the builder is
+asked for, once a second:
+
+```
+structures card_mb=<n> limit_mb=<n> builder=<on|off> raced=<n> overlaps=<n> no_header=<n> live=<n>
+```
+
+the card memory of title memory by address against `VICTORY_MEMORY_CARD_MB`,
+whether the builder runs, and with `VICTORY_BVH_TRACE=1`, since the start, the
+copies recorded before their size came, the copies that landed over a live
+structure, the destinations without a header, and the live structures now.
 
 ## Known gaps
 
@@ -116,6 +127,22 @@ dispatches, faults and what came.
   neighbours. Waiting for a submission that asks (`VICTORY_BVH_SIZES_WAIT=1`)
   did not mend it and costs some 20 ms a frame (light-15): the title asks in
   every frame, and what it read was as old as before. Open.
+
+  What was weighed (#6), against these runs: waiting only the submissions a
+  size read depends on is what `VICTORY_BVH_SIZES_WAIT=1` does for the asks,
+  and it neither mended it nor was cheap; holding the copy until its size is
+  confirmed cannot mend it either, since the title has taken memory of the
+  wrong size before the copy is recorded; refusing a copy whose size
+  disagrees with the structure's header needs that header, and the header of
+  a structure the builder made is on the card only (what shaders store by
+  address is not brought back). So the layer now measures instead of
+  guessing: `VICTORY_BVH_TRACE=1` tells each copy recorded before its size
+  came (`raced`), reads the header back at each copy's destination a few
+  frames later, keeps the live structures by their extents (one is live until
+  a later copy lands over it), and logs each copy that landed over a live one
+  (`overlaps`). Nothing is refused yet: refusing before the copy runs needs a
+  check on the card (the copy made indirect, its count set by a pass that
+  reads the header), which wants this trace from a run first.
 - What a structure that was written over says of its size sent the builder's
   copy of it through gigabytes of other structures; bounded now
   (`VICTORY_BVH_BOUNDS`). Pages touched that are not there: 2,500 a frame
@@ -129,7 +156,11 @@ dispatches, faults and what came.
 - Five shadow-mask trace programs do not translate (a structure's address out
   of a descriptor picked from the heap by a computed index: the host would have
   to give a table of addresses by slot). The title did not create them in any
-  run so far.
+  run so far. The table is left to a change of its own (#6).
+- Card memory: past `VICTORY_MEMORY_CARD_MB` the builder now stops for the rest
+  of the run with one line, instead of keeping on with its structures over the
+  bus; the device is not touched (what does not fit is in the PC's memory, as
+  before).
 - An access to a page that is not there is lost (a read gives zero, a store is
   dropped).
 - Not publicly documented, and assumed: the instruction's rounding, the order
