@@ -265,3 +265,13 @@ without it, the control within noise; `VICTORY_RT_SHADOWS=2` for 60 minutes on
 | P3 | `VICTORY_RT_SHADOWS=2` | 5 | | | | | | | n/a | n/a | n/a | |
 | P3 | `VICTORY_RT_SHADOWS=2 VICTORY_BVH_TRACE=1` | 5 | n/a | n/a | n/a | | | | | | | |
 | P3 | `VICTORY_RT_SHADOWS=2` | 60 | | | | | | | n/a | n/a | n/a | |
+
+## Upscaling gate (P4)
+
+No upscaler in the layer: the title renders below its output and upscales
+itself, and the frame presented is that output. The gate, the call sites, and
+the `VICTORY_FSR=1` scan for motion-vector passes (with its table) are in
+[upscaling.md](upscaling.md). The render scale's own lever is
+`VICTORY_RENDER_SCALE` (Series X) or `VICTORY_FFX_SCALE` (Series S, 2/3 and
+up); a run with one changes GPU time only, and the `parts` line shows the
+prepare-bound CPU cost unchanged.
