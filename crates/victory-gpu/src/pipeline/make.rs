@@ -67,8 +67,9 @@ fn named(shaders: &[Arc<Shader>], name: &[u8]) -> bool {
 const RT_SHADOW_TRACES: [&[u8]; 3] =
     [b"CS_RTDistantShadowTrace", b"CS_TraceShadowRays", b"CS_LaserLightShadowRaytracing"];
 
-/// Whether [`RT_SHADOW_TRACES`] are left out: under Wine with no BVH built
-/// (`VICTORY_BVH_BUILDER` unset), unless `VICTORY_RT_SHADOWS=1`. Once the
+/// Whether [`RT_SHADOW_TRACES`] are left out ([`super::rt_shadows`]): under
+/// Wine with no BVH built (no builder asked for), unless
+/// `VICTORY_RT_SHADOWS=1`; with `2` the builder runs and they are left out. Once the
 /// single-latch translation let vkd3d-proton make them (before, its
 /// compiler died on them), they traced an acceleration structure never
 /// built, and smoke and haze in lit rooms showed brown and dark blotches
@@ -79,21 +80,29 @@ const RT_SHADOW_TRACES: [&[u8]; 3] =
 fn skip_rt_shadows() -> bool {
     static SKIP: OnceLock<bool> = OnceLock::new();
     *SKIP.get_or_init(|| {
-        let shadows = std::env::var("VICTORY_RT_SHADOWS").ok();
-        if shadows.as_deref() == Some("0") {
-            return true;
-        }
-        if std::env::var_os("VICTORY_BVH_BUILDER").is_some_and(|v| v == "1") {
-            return false;
-        }
-        shadows.as_deref() != Some("1") && crate::host::on_wine()
+        skips_rt_shadows(
+            super::rt_shadows(),
+            super::builder_wanted(),
+            crate::host::on_wine(),
+        )
     })
+}
+
+/// [`skip_rt_shadows`] for a value of the switch, whether the builder is
+/// asked for, and whether we run under Wine.
+fn skips_rt_shadows(shadows: super::RtShadows, builder: bool, wine: bool) -> bool {
+    use super::RtShadows::*;
+    match shadows {
+        Off | BuildOnly => true,
+        On => false,
+        Default => !builder && wine,
+    }
 }
 
 fn left_out(shaders: &[Arc<Shader>], skip_hashes: &[String]) -> Option<&'static str> {
     static SKIP_RT_RESOLVE: OnceLock<bool> = OnceLock::new();
     let skip_rt = *SKIP_RT_RESOLVE.get_or_init(|| {
-        let builder = std::env::var_os("VICTORY_BVH_BUILDER").is_some_and(|v| v == "1");
+        let builder = super::builder_wanted();
         if builder {
             return false;
         }
@@ -106,7 +115,7 @@ fn left_out(shaders: &[Arc<Shader>], skip_hashes: &[String]) -> Option<&'static 
     }
     static SKIP_ACTIVATE_RAYS: OnceLock<bool> = OnceLock::new();
     let skip_activate = *SKIP_ACTIVATE_RAYS.get_or_init(|| {
-        let builder = std::env::var_os("VICTORY_BVH_BUILDER").is_some_and(|v| v == "1");
+        let builder = super::builder_wanted();
         if builder {
             return std::env::var_os("VICTORY_ACTIVATE_RAYS").is_some_and(|v| v == "0");
         }
@@ -681,6 +690,54 @@ mod tests {
         let pending = Pending::new(Vec::new(), None);
         pending.queue_state.store(MAKING, Ordering::Relaxed);
         assert_eq!(missing(&pending).as_deref(), Some("being made"));
+    }
+
+    /// `VICTORY_RT_SHADOWS` through to whether the three shadow trace
+    /// programs are left out (#6): unset, `0` and `1` as before this switch
+    /// had a `2`; `2` leaves them out with the builder running; another
+    /// value is the default.
+    #[test]
+    fn rt_shadows_values_decide_the_shadow_traces() {
+        use super::super::{RtShadows, parse_rt_shadows};
+        let read = |v: Option<&str>| parse_rt_shadows(v.map(std::ffi::OsStr::new));
+        assert_eq!(read(None), (RtShadows::Default, false));
+        assert_eq!(read(Some("0")), (RtShadows::Off, false));
+        assert_eq!(read(Some(" 1")), (RtShadows::On, false));
+        assert_eq!(read(Some("2")), (RtShadows::BuildOnly, false));
+        for unknown in ["", "3", "yes", "on"] {
+            assert_eq!(
+                read(Some(unknown)),
+                (RtShadows::Default, true),
+                "{unknown:?}"
+            );
+        }
+        // (switch, builder asked for, Wine) -> left out; the old rule for
+        // every case without a 2.
+        let old = |v: Option<&str>, builder: bool, wine: bool| {
+            if v == Some("0") {
+                return true;
+            }
+            if builder {
+                return false;
+            }
+            v != Some("1") && wine
+        };
+        for v in [None, Some("0"), Some("1"), Some("7")] {
+            for builder in [false, true] {
+                for wine in [false, true] {
+                    assert_eq!(
+                        skips_rt_shadows(read(v).0, builder, wine),
+                        old(v, builder, wine),
+                        "{v:?} {builder} {wine}"
+                    );
+                }
+            }
+        }
+        for builder in [false, true] {
+            for wine in [false, true] {
+                assert!(skips_rt_shadows(RtShadows::BuildOnly, builder, wine));
+            }
+        }
     }
 
     #[test]
