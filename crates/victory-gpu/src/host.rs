@@ -9400,6 +9400,21 @@ fn meter_lines(lines: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// `VICTORY_FRAME_PARTS=1`: the meter's `parts` line every second (#3).
+/// Unset or `0`: off; any other value: one warning, then off. Read once.
+fn frame_parts() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| match std::env::var_os("VICTORY_FRAME_PARTS") {
+        None => false,
+        Some(v) if v == "1" => true,
+        Some(v) if v == "0" => false,
+        Some(v) => {
+            tracing::warn!("VICTORY_FRAME_PARTS={v:?} is not 1 or 0: the parts line stays off");
+            false
+        }
+    })
+}
+
 struct Meter {
     last_present: windows::core::HRESULT,
     since: std::time::Instant,
@@ -9491,6 +9506,21 @@ impl Meter {
             let [back_ms, back_mb] = [0, 1].map(|i| {
                 COPY_BACK[i].swap(0, Ordering::Relaxed) as f64 / [1e3, 1e6][i] / frames
             });
+            if frame_parts() {
+                // Per frame, whole microseconds, from the counters just taken
+                // (`prepare_us` includes `copies_us` and `textures_us`).
+                let us = |ms: f64| (ms * 1000.0).round() as u64;
+                tracing::info!(
+                    "parts total_us={} prepare_us={} copies_us={} textures_us={} gpu_us={} back_us={} draws={}",
+                    us(ms),
+                    us(cpu),
+                    us(copy_ms),
+                    us(texture_ms),
+                    us(gpu),
+                    us(back_ms),
+                    draws.round() as u64
+                );
+            }
             let dropped = crate::draw::take_dropped() as f64 / frames;
             let indirect = crate::list::take_indirect() as f64 / frames;
             let mesh_largest = MESH_GROUPS[0].swap(0, Ordering::Relaxed);
