@@ -209,3 +209,59 @@ after a full session.
 | control `13fa904` | warm | | n/a | n/a | n/a | n/a | n/a | n/a | |
 | P2 | cold | | | | | | | | |
 | P2 | warm | | | | | | | | |
+
+## Ray tracing (P3)
+
+The title's own structures and builder (#6, `docs/fork-ray-tracing.md`). In
+diagnostics builds, while the builder is asked for (`VICTORY_BVH_BUILDER=1`
+or `VICTORY_RT_SHADOWS=2`), once a second:
+
+```
+structures card_mb=<n> limit_mb=<n> builder=<on|off> raced=<n> overlaps=<n> no_header=<n> live=<n>
+```
+
+`card_mb` of title memory by address on the card against `limit_mb`
+(`VICTORY_MEMORY_CARD_MB`, 4096; past it the builder is off for the rest of
+the run, one line); with `VICTORY_BVH_TRACE=1`, since the start: copies
+recorded before their compacted size came (`raced`), copies that landed over a
+live structure (`overlaps`, each also logged on a line of its own beginning
+`bvh trace:` and containing `overlap:`), destinations without a structure's
+header (`no_header`), and the live structures now. Nothing is refused.
+
+### Producing it
+
+The heavy-room route, five minutes each, except the last row (60 minutes):
+
+```sh
+cargo build --profile diag -p victory --features diagnostics
+scripts/play-linux.sh                                                     # control build (main at 13fa904), then this one
+scripts/play-linux.sh --raytracing                                        # builder, shadows left out (as before)
+scripts/play-linux.sh VICTORY_RT_SHADOWS=2                                # the same through the new value
+scripts/play-linux.sh VICTORY_RT_SHADOWS=2 VICTORY_BVH_TRACE=1            # the trace (slower: fps not taken from it)
+```
+
+From a run's log (`<log>`): the last `structures` line, the overlaps, and the
+copies recorded before their size came:
+
+```sh
+grep -o 'structures card_mb=.*' <log> | tail -1
+grep -c 'bvh trace: .*overlap:' <log>
+grep -c 'bvh trace: .*before its size came' <log>
+grep -o '[0-9.]* pages that had no copy' <log> | tail -1   # per frame, from the ten-second "title memory by address" line
+```
+
+### Results
+
+Reference machine as above, filled in by the operator. Acceptance (#6): no
+overlaps logged; with the builder, the heavy room at 9 fps median or more;
+without it, the control within noise; `VICTORY_RT_SHADOWS=2` for 60 minutes on
+8 GB with no device lost.
+
+| Build | switches | minutes | fps median | p10 | 1% low | faulted pages / frame | card_mb max | builder at the end | raced | overlaps | no_header | device lost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| control `13fa904` | none | 5 | | | | | n/a | n/a | n/a | n/a | n/a | |
+| P3 | none | 5 | | | | | n/a | n/a | n/a | n/a | n/a | |
+| P3 | `--raytracing` | 5 | | | | | | | n/a | n/a | n/a | |
+| P3 | `VICTORY_RT_SHADOWS=2` | 5 | | | | | | | n/a | n/a | n/a | |
+| P3 | `VICTORY_RT_SHADOWS=2 VICTORY_BVH_TRACE=1` | 5 | n/a | n/a | n/a | | | | | | | |
+| P3 | `VICTORY_RT_SHADOWS=2` | 60 | | | | | | | n/a | n/a | n/a | |
