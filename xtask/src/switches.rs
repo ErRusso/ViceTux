@@ -4,7 +4,10 @@
 //! (`std::env::var("VICTORY_X")`, `crate::switch::on("VICTORY_X")`,
 //! `crate::ab::pick("VICTORY_X")`), so a name the Markdown files give must
 //! appear quoted in at least one Rust file. xtask's own files are left out
-//! of the search: this module's tests name switches of their own.
+//! of the search: this module's tests name switches of their own. A switch
+//! of the launchers alone (`VICTORY_HOME`) is read where a script under
+//! `scripts/` expands it outside a comment: `${VICTORY_X` in sh,
+//! `$env:VICTORY_X` in PowerShell.
 
 use std::collections::BTreeSet;
 
@@ -29,13 +32,35 @@ fn names(text: &str) -> BTreeSet<String> {
     found
 }
 
-/// The names of `documented` that no text of `sources` holds in quotes.
-fn unread<'a>(documented: &'a BTreeSet<String>, sources: &[String]) -> Vec<&'a str> {
+/// Whether `script` expands `name` (whole) on a line that is not a comment.
+fn expands(script: &str, name: &str) -> bool {
+    script
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .any(|line| {
+            ["${", "$env:"].iter().any(|sigil| {
+                let read = format!("{sigil}{name}");
+                line.match_indices(&read).any(|(at, _)| {
+                    let next = line.as_bytes().get(at + read.len()).copied();
+                    !next.is_some_and(|b| b.is_ascii_alphanumeric() || b == b'_')
+                })
+            })
+        })
+}
+
+/// The names of `documented` that no text of `sources` holds in quotes and
+/// no text of `scripts` expands.
+fn unread<'a>(
+    documented: &'a BTreeSet<String>,
+    sources: &[String],
+    scripts: &[String],
+) -> Vec<&'a str> {
     documented
         .iter()
         .filter(|name| {
             let quoted = format!("\"{name}\"");
             !sources.iter().any(|s| s.contains(&quoted))
+                && !scripts.iter().any(|s| expands(s, name))
         })
         .map(String::as_str)
         .collect()
@@ -59,11 +84,16 @@ fn documented_switches_are_read() {
         .filter(|p| p.ends_with(".rs") && !p.starts_with("xtask/"))
         .filter_map(read)
         .collect();
+    let scripts: Vec<String> = files
+        .iter()
+        .filter(|p| p.starts_with("scripts/") && (p.ends_with(".sh") || p.ends_with(".ps1")))
+        .filter_map(read)
+        .collect();
     assert!(
         !documented.is_empty(),
         "no VICTORY_* names found in the Markdown files"
     );
-    let dead = unread(&documented, &sources);
+    let dead = unread(&documented, &sources, &scripts);
     let report: Vec<String> = dead
         .iter()
         .map(|name| {
@@ -77,7 +107,7 @@ fn documented_switches_are_read() {
         .collect();
     assert!(
         dead.is_empty(),
-        "switches the documents name but no Rust source reads: {}",
+        "switches the documents name but no Rust source or launcher script reads: {}",
         report.join("; ")
     );
 }
@@ -100,5 +130,18 @@ fn a_longer_name_does_not_read_a_shorter_one() {
         "std::env::var_os(\"VICTORY_LATE_WAITS\")".to_owned(),
         "on(\"VICTORY_WIDE_BACK\")".to_owned(),
     ];
-    assert_eq!(unread(&documented, &sources), ["VICTORY_LATE_WAIT"]);
+    assert_eq!(unread(&documented, &sources, &[]), ["VICTORY_LATE_WAIT"]);
+}
+
+#[test]
+fn a_launcher_reads_what_it_expands_outside_comments() {
+    let documented = names("VICTORY_HOME, VICTORY_PANEL, VICTORY_PREFIX and VICTORY_LATE_WAIT");
+    let scripts = [
+        "# VICTORY_PREFIX [$VICTORY_HOME/prefix]\nhome=\"${VICTORY_HOME:-$d}\"".to_owned(),
+        "  # ${VICTORY_PREFIX}\nif ($env:VICTORY_PANEL) {}\nx=${VICTORY_LATE_WAITS}".to_owned(),
+    ];
+    assert_eq!(
+        unread(&documented, &[], &scripts),
+        ["VICTORY_LATE_WAIT", "VICTORY_PREFIX"]
+    );
 }
