@@ -571,12 +571,18 @@ fn worker_stack() -> Option<usize> {
         .map(|mb| mb << 20)
 }
 
-/// Starts the workers ([`worker_count`]) on first use, and the
-/// [`watchdog`] that replaces one that dies.
+/// Starts the workers ([`worker_count`]) on first use, and the watchdog
+/// that replaces one that dies ([`super::pool`]): one whose thread has ended
+/// died making a pipeline (under Proton, vkd3d-proton recursing until the
+/// stack ran out, `library::LOST_FILE`). That pipeline is lost, written down
+/// so later starts leave it out, and another worker takes the dead one's
+/// place, however many died before (the replacements were capped at 64: a
+/// run that lost more had no workers left and a queue that never moved).
+/// Before the watchdog, the dead workers' pipelines stayed "being made" for
+/// the whole run and the queue behind them with them.
 fn workers() -> bool {
-    static RUNNING: OnceLock<bool> = OnceLock::new();
-    *RUNNING.get_or_init(|| {
-        let mut running = false;
+    static POOL: OnceLock<Option<Arc<super::pool::Pool<Arc<Pending>>>>> = OnceLock::new();
+    POOL.get_or_init(|| {
         let workers = worker_count_for(
             std::env::var("VICTORY_PIPELINE_WORKERS")
                 .ok()
@@ -586,91 +592,45 @@ fn workers() -> bool {
         );
         tracing::info!(workers, "pipeline workers");
         let screens = if screens_first() { SCREEN_WORKERS } else { 0 };
-        for i in 0..workers + screens {
-            running |= spawn_worker(i, i >= workers);
-        }
-        if running {
-            watchdog();
-        }
-        running
+        super::pool::Pool::start(
+            super::pool::Hooks {
+                name: "victory-pipelines",
+                next: Box::new(next),
+                run: Box::new(|p: &Arc<Pending>| p.make()),
+                finished: Box::new(|p: &Arc<Pending>| finished(p)),
+                died: Box::new(died),
+                // Below the title's own threads (loading, recording),
+                // and the streaming one, which is below normal itself
+                // (`VICTORY_PIPELINE_LOWEST=0`: level with it, as before).
+                lowest: Box::new(|screens_only| {
+                    !screens_only
+                        && std::env::var_os("VICTORY_PIPELINE_LOWEST").is_none_or(|v| v != "0")
+                }),
+                stack: worker_stack(),
+            },
+            workers + screens,
+            screens,
+        )
     })
+    .is_some()
 }
 
-/// A worker of ours: its thread (a handle of its own, to tell it has
-/// ended), what it takes, and the pipeline it is making.
-struct Worker {
-    thread: usize,
-    index: usize,
-    screens_only: bool,
-    making: Option<Arc<Pending>>,
-}
-
-static WORKERS: Mutex<Vec<Worker>> = Mutex::new(Vec::new());
-
-/// Whether worker `index` started.
-fn spawn_worker(index: usize, screens_only: bool) -> bool {
-    let mut builder = std::thread::Builder::new().name(format!("victory-pipelines-{index}"));
-    if let Some(size) = worker_stack() {
-        builder = builder.stack_size(size);
+/// A worker died making `p` ([`workers`]).
+fn died(p: &Arc<Pending>, worker: usize) {
+    p.lost.store(true, Ordering::Relaxed);
+    super::library::note_lost(&p.key);
+    tracing::warn!(
+        worker,
+        key = %p.key,
+        shaders = %hashes(p),
+        "a pipeline worker died making a pipeline: left out from now on (lost-pipelines.txt), the worker replaced"
+    );
+    {
+        let (lock, done) = &DONE;
+        let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
+        done.notify_all();
     }
-    let spawned = builder.spawn(move || {
-        use windows::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE};
-        use windows::Win32::System::Threading::*;
-        // Below the title's own threads (loading, recording),
-        // and the streaming one, which is below normal itself
-        // (`VICTORY_PIPELINE_LOWEST=0`: level with it, as before).
-        let lowest =
-            !screens_only && std::env::var_os("VICTORY_PIPELINE_LOWEST").is_none_or(|v| v != "0");
-        let mut thread = HANDLE::default();
-        // SAFETY: plain calls on our own thread and process.
-        let duplicated = unsafe {
-            let priority = if lowest {
-                THREAD_PRIORITY_LOWEST
-            } else {
-                THREAD_PRIORITY_BELOW_NORMAL
-            };
-            let _ = SetThreadPriority(GetCurrentThread(), priority);
-            DuplicateHandle(
-                GetCurrentProcess(),
-                GetCurrentThread(),
-                GetCurrentProcess(),
-                &mut thread,
-                0,
-                false,
-                DUPLICATE_SAME_ACCESS,
-            )
-            .is_ok()
-        };
-        let slot = |f: &mut dyn FnMut(&mut Worker)| {
-            let mut workers = WORKERS.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(w) = workers.iter_mut().find(|w| w.thread == thread.0 as usize) {
-                f(w);
-            }
-        };
-        if duplicated {
-            WORKERS
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .push(Worker {
-                    thread: thread.0 as usize,
-                    index,
-                    screens_only,
-                    making: None,
-                });
-        }
-        loop {
-            let p = next(screens_only);
-            slot(&mut |w| w.making = Some(p.clone()));
-            p.make();
-            slot(&mut |w| w.making = None);
-            finished(&p);
-        }
-    });
-    if let Err(e) = spawned {
-        tracing::warn!(error = %e, "no pipeline worker");
-        return false;
-    }
-    true
+    finished(p);
 }
 
 /// A pipeline taken from the queue is made, or lost.
@@ -685,64 +645,6 @@ fn finished(p: &Pending) {
     } else {
         super::library::save(false);
     }
-}
-
-/// Looks at the workers every quarter of a second. One whose thread has
-/// ended died making a pipeline (under Proton, vkd3d-proton recursing
-/// until the stack ran out, `library::LOST_FILE`): that pipeline is lost,
-/// written down so later starts leave it out, and another worker takes the
-/// dead one's place. Before this, the dead workers' pipelines stayed
-/// "being made" for the whole run and the queue behind them with them.
-fn watchdog() {
-    let _ = std::thread::Builder::new().name("victory-pipelines-watch".into()).spawn(|| {
-        use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
-        use windows::Win32::System::Threading::WaitForSingleObject;
-        let mut replaced = 0u32;
-        loop {
-            std::thread::sleep(Duration::from_millis(250));
-            let dead: Vec<Worker> = {
-                let mut workers = WORKERS.lock().unwrap_or_else(|e| e.into_inner());
-                let mut dead = Vec::new();
-                let mut i = 0;
-                while i < workers.len() {
-                    // SAFETY: a handle of ours, closed only below.
-                    if unsafe { WaitForSingleObject(HANDLE(workers[i].thread as *mut _), 0) } == WAIT_OBJECT_0 {
-                        dead.push(workers.swap_remove(i));
-                    } else {
-                        i += 1;
-                    }
-                }
-                dead
-            };
-            for w in dead {
-                // SAFETY: the handle the worker duplicated for us.
-                let _ = unsafe { CloseHandle(HANDLE(w.thread as *mut _)) };
-                if let Some(p) = &w.making {
-                    p.lost.store(true, Ordering::Relaxed);
-                    super::library::note_lost(&p.key);
-                    tracing::warn!(
-                        worker = w.index,
-                        key = %p.key,
-                        shaders = %hashes(p),
-                        "a pipeline worker died making a pipeline: left out from now on (lost-pipelines.txt), the worker replaced"
-                    );
-                    {
-                        let (lock, done) = &DONE;
-                        let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
-                        done.notify_all();
-                    }
-                    finished(p);
-                } else {
-                    tracing::warn!(worker = w.index, "a pipeline worker ended between pipelines: replaced");
-                }
-                // (A worker that keeps dying is not replaced past this.)
-                replaced += 1;
-                if replaced <= 64 {
-                    spawn_worker(w.index, w.screens_only);
-                }
-            }
-        }
-    });
 }
 
 /// The most pipelines waiting at once since the workers last ran out.
