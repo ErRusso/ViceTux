@@ -30,6 +30,8 @@ mod report;
 #[cfg(all(windows, feature = "diagnostics"))]
 pub use hooks::import;
 #[cfg(all(windows, feature = "diagnostics"))]
+pub(crate) use hooks::virtual_queries_line;
+#[cfg(all(windows, feature = "diagnostics"))]
 pub use record::{Span, span};
 #[cfg(all(windows, feature = "diagnostics"))]
 pub(crate) use record::{called, card_wait, on, polled, presented, sent, ticks, title_thread, told};

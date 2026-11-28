@@ -5,7 +5,7 @@
 
 use std::ffi::{CStr, c_void};
 use std::sync::Once;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use super::record::{kernel, on, standing, stood_at, ticks, waited, woken};
 
@@ -192,6 +192,7 @@ wrapped! {
         measured("ReadProcessMemory", size, || unsafe { real(process, at, to, size, done) })
     };
     24 VirtualQuery(at: Handle, info: Handle, size: usize) -> usize => |real: unsafe extern "system" fn(Handle, Handle, usize) -> usize| {
+        VIRTUAL_QUERIES.fetch_add(1, Ordering::Relaxed);
         measured("VirtualQuery", 0, || unsafe { real(at, info, size) })
     };
     25 VirtualAlloc(at: Handle, size: usize, kind: u32, protect: u32) -> Handle => |real: unsafe extern "system" fn(Handle, usize, u32, u32) -> Handle| {
@@ -210,6 +211,20 @@ wrapped! {
     29 TryEnterCriticalSection(lock: Handle) -> u8 => |real: unsafe extern "system" fn(Handle) -> u8| unsafe { real(lock) };
     30 TryAcquireSRWLockExclusive(lock: Handle) -> u8 => |real: unsafe extern "system" fn(Handle) -> u8| unsafe { real(lock) };
     31 TryAcquireSRWLockShared(lock: Handle) -> u8 => |real: unsafe extern "system" fn(Handle) -> u8| unsafe { real(lock) };
+}
+
+/// `VirtualQuery` calls through the wrappers (the title's imports and ours)
+/// since the last [`virtual_queries_line`] (#4).
+static VIRTUAL_QUERIES: AtomicU64 = AtomicU64::new(0);
+
+/// The `VirtualQuery` rate over the `seconds` since the last call, while
+/// the wrappers are in (`VICTORY_TIMELINE`); nothing without them.
+pub(crate) fn virtual_queries_line(seconds: f64) {
+    if !super::record::wanted() || seconds <= 0.0 {
+        return;
+    }
+    let calls = VIRTUAL_QUERIES.swap(0, Ordering::Relaxed);
+    tracing::info!("virtualquery per_s={}", (calls as f64 / seconds).round() as u64);
 }
 
 /// The wrappers from here on are there for their real functions only.
