@@ -28,6 +28,11 @@ pub mod structure;
 /// how many came out different: if any did, the bump was due.
 pub const TRANSLATOR_VERSION: u32 = 7;
 
+/// The shader model every container the translator writes declares (its
+/// `dx.shaderModel` and the DXIL part's program version), and part of the
+/// key of every cached translation. Devices below it are refused.
+pub const TARGET_SHADER_MODEL: (u8, u8) = (6, 6);
+
 pub use dxbc::{Container, FourCC, Part};
 pub use dxil::{DxilProgram, ShaderKind, XboxExtras};
 pub use native::{
