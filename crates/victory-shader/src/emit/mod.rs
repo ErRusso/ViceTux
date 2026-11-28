@@ -1313,6 +1313,75 @@ mod tests {
     use super::*;
     use crate::native::{ComputeIo, StageIo};
 
+    /// The stencil-export program of the test below, emitted whole.
+    fn stencil_export() -> Vec<u8> {
+        let words = [
+            0x7E00_02F2u32,
+            0x7E02_0285,
+            0xF800_1883,
+            0x0000_0100,
+            0xBF81_0000,
+        ];
+        let native = NativeProgram {
+            stage: HwStage::Ps,
+            wave64: false,
+            vgprs: 2,
+            layout: vec![],
+            used: vec![],
+            io: StageIo::Ps {
+                inputs: vec![],
+                input_addr: 0,
+                db_shader_control: 0,
+                patches: vec![],
+            },
+            code: words.iter().flat_map(|w| w.to_le_bytes()).collect(),
+        };
+        let el = |name: &str, kind, comp| SigElement {
+            name: name.into(),
+            index: 0,
+            kind,
+            comp,
+            interp: 0,
+            row: None,
+            col: 0,
+            cols: 1,
+            usage: 1,
+            half: false,
+        };
+        let osg1 =
+            container::signature(&[el("SV_Depth", 17, 9), el("SV_StencilRef", 20, 5)], false);
+        let bytes = crate::dxbc::build(&[(FourCC::OSG1, &osg1)]);
+        let c = Container::parse(&bytes).unwrap();
+        let p = ir::build(&native.patched_code(), native.wave64, native.vgprs).unwrap();
+        let st = structure::structure(&p).unwrap();
+        let res = resource::track(&p, &native.layout, native.stage, Some(&st)).unwrap();
+        let io = io::raise(&p, &native).unwrap();
+        emit(&c, &native, &p, &st, &io, &res).unwrap().dxil
+    }
+
+    /// The same program comes out byte for byte the same however many
+    /// threads translate at once (the pipeline workers do, #5), and it
+    /// declares the shader model the cache key names.
+    #[test]
+    fn a_translation_is_the_same_on_any_number_of_threads() {
+        let first = stencil_export();
+        for threads in [1, 4, 16] {
+            let all: Vec<Vec<u8>> = std::thread::scope(|s| {
+                let running: Vec<_> = (0..threads).map(|_| s.spawn(stencil_export)).collect();
+                running.into_iter().map(|t| t.join().unwrap()).collect()
+            });
+            assert!(
+                all.iter().all(|d| *d == first),
+                "{threads} threads: another translation"
+            );
+        }
+        let c = Container::parse(&first).unwrap();
+        let dxil = c.part(FourCC::DXIL).expect("a DXIL part");
+        let version = u32::from_le_bytes(dxil.data[..4].try_into().unwrap());
+        let (major, minor) = crate::TARGET_SHADER_MODEL;
+        assert_eq!(version & 0xff, u32::from(major) << 4 | u32::from(minor));
+    }
+
     /// A pixel shader writing SV_StencilRef (channel y of `exp mrtz`).
     /// DXC sets ShaderFlags.StencilRef (bit 11) for a pixel shader whose
     /// output signature has SV_StencilRef, and the feature bit

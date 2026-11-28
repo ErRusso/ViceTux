@@ -87,8 +87,9 @@ fn build() -> [u8; 32] {
     // The view heap's null slot differs by host GPU: a translation cached
     // without the clamp must not be served (`host_settings` below).
     crate::descriptor::host::probe_view_limit();
-    static FIXED: OnceLock<Vec<u8>> = OnceLock::new();
-    let fixed = FIXED.get_or_init(|| {
+    // The translator, then its options (#5: `victory_pipeline::Translation`).
+    static FIXED: OnceLock<(Vec<u8>, Vec<u8>)> = OnceLock::new();
+    let (translator, fixed) = FIXED.get_or_init(|| {
         let limit = victory_shader::emit::loop_limit();
         if limit != victory_shader::emit::DEFAULT_LOOP_LIMIT {
             tracing::warn!(
@@ -96,12 +97,12 @@ fn build() -> [u8; 32] {
                 "VICTORY_SHADER_LOOP_LIMIT: translated loops stop sooner"
             );
         }
-        let mut bytes = if keyed_by_source() {
+        let translator = if keyed_by_source() {
             SOURCE.as_bytes().to_vec()
         } else {
             format!("version {}", victory_shader::TRANSLATOR_VERSION).into_bytes()
         };
-        bytes.extend_from_slice(&FORMAT.to_le_bytes());
+        let mut bytes = FORMAT.to_le_bytes().to_vec();
         bytes.extend_from_slice(&limit.to_le_bytes());
         // Which group barriers wait is part of the translation too.
         bytes.push(victory_shader::emit::group_sync());
@@ -152,14 +153,21 @@ fn build() -> [u8; 32] {
         if victory_shader::emit::constants_raw() {
             bytes.extend_from_slice(b"VICTORY_PORT_CBV=1");
         }
-        bytes
+        (translator, bytes)
     });
-    let mut hash = blake3::Hasher::new();
-    hash.update(fixed);
-    for value in victory_shader::emit::host_settings() {
-        hash.update(&value.to_le_bytes());
+    let mut host = [0u8; 16];
+    for (at, value) in host
+        .chunks_exact_mut(4)
+        .zip(victory_shader::emit::host_settings())
+    {
+        at.copy_from_slice(&value.to_le_bytes());
     }
-    *hash.finalize().as_bytes()
+    victory_pipeline::Translation {
+        translator,
+        target_sm: victory_shader::TARGET_SHADER_MODEL,
+        options: &[fixed, &host],
+    }
+    .settings()
 }
 
 /// What tells one set of translations from another ([`build`]).
@@ -209,8 +217,10 @@ impl<F: Fn(&[u8]) -> Result<HostShader, String> + Send + Sync> Converter for Tra
         "shader.dxil"
     }
     fn version(&self) -> u32 {
-        // The build fingerprint in the input does the versioning.
-        1
+        // The build fingerprint in the input does the versioning. 2: the
+        // input's first 32 bytes are `victory_pipeline::Translation`'s, with
+        // the target shader model (#5); every entry keyed before is a miss once.
+        2
     }
     fn convert(&self, input: &[u8]) -> anyhow::Result<Vec<u8>> {
         let shader = (self.translate)(&input[32..]).map_err(anyhow::Error::msg)?;

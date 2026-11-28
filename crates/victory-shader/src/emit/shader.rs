@@ -909,6 +909,9 @@ impl Shader {
             (None, false) => ("vs", 1),
         };
         let name = self.m.md_str(name);
+        // The shader model written here and below is `TARGET_SHADER_MODEL`.
+        const _: () =
+            assert!(crate::TARGET_SHADER_MODEL.0 == 6 && crate::TARGET_SHADER_MODEL.1 == 6);
         let sm = self.m.md_node(vec![Some(name), Some(six), Some(six)]);
         self.m.named_md("dx.shaderModel", vec![sm]);
         self.m.named_md("dx.entryPoints", vec![entry]);
@@ -917,7 +920,8 @@ impl Shader {
         let bitcode = self.m.write();
         super::bitcode::census::note(&self.m, &bitcode);
         let mut dxil = Vec::with_capacity(24 + bitcode.len());
-        dxil.extend((kind << 16 | 0x66).to_le_bytes());
+        let (major, minor) = crate::TARGET_SHADER_MODEL;
+        dxil.extend((kind << 16 | u32::from(major) << 4 | u32::from(minor)).to_le_bytes());
         dxil.extend((((24 + bitcode.len()) / 4) as u32).to_le_bytes());
         dxil.extend(b"DXIL");
         dxil.extend(0x106u32.to_le_bytes());

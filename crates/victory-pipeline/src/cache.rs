@@ -26,6 +26,41 @@ impl CacheKey {
     }
 }
 
+/// What a shader translation is keyed by beside its container (#5): the
+/// translator (its version, or the hash of its sources), the shader model it
+/// targets, and its options (emit switches, entry format, host settings).
+/// Each is length-prefixed, so no two different splits of the same bytes
+/// hash alike. The 32 bytes go before the container in the converter's
+/// input ([`Translation::input`]), which [`CacheKey::new`] hashes whole.
+#[derive(Debug, Clone, Copy)]
+pub struct Translation<'a> {
+    pub translator: &'a [u8],
+    pub target_sm: (u8, u8),
+    pub options: &'a [&'a [u8]],
+}
+
+impl Translation<'_> {
+    pub fn settings(&self) -> [u8; 32] {
+        let mut h = blake3::Hasher::new();
+        let mut field = |bytes: &[u8]| {
+            h.update(&(bytes.len() as u64).to_le_bytes());
+            h.update(bytes);
+        };
+        field(self.translator);
+        field(&[self.target_sm.0, self.target_sm.1]);
+        field(&(self.options.len() as u64).to_le_bytes());
+        for option in self.options {
+            field(option);
+        }
+        *h.finalize().as_bytes()
+    }
+
+    /// The converter's input: [`Self::settings`], then the container.
+    pub fn input(&self, container: &[u8]) -> Vec<u8> {
+        [&self.settings()[..], container].concat()
+    }
+}
+
 /// Content-addressed store under the user's cache directory.
 #[derive(Debug, Clone)]
 pub struct Cache {
@@ -120,6 +155,79 @@ mod tests {
             self.runs.fetch_add(1, Ordering::Relaxed);
             Ok(input.to_ascii_uppercase())
         }
+    }
+
+    /// The key of a translation: a changed container byte, shader model or
+    /// option each make another key; the same inputs hit.
+    #[test]
+    fn a_translation_key_follows_container_model_and_options() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = Cache::open(tmp.path().join("cache")).unwrap();
+        let conv = Upper {
+            version: 2,
+            runs: AtomicUsize::new(0),
+        };
+        let container = b"DXBC container bytes".to_vec();
+        let (wave, format): (&[u8], &[u8]) = (b"VICTORY_WAVE_WIDE=", &3u32.to_le_bytes());
+        let base = Translation {
+            translator: b"version 7",
+            target_sm: (6, 6),
+            options: &[wave, format],
+        };
+        let key = |t: &Translation, c: &[u8]| CacheKey::new(&conv, &t.input(c));
+
+        let mut byte = container.clone();
+        byte[4] ^= 1;
+        let sm = Translation {
+            target_sm: (6, 7),
+            ..base
+        };
+        let option = Translation {
+            options: &[b"VICTORY_WAVE_WIDE=0", format],
+            ..base
+        };
+        let translator = Translation {
+            translator: b"version 8",
+            ..base
+        };
+        // Bytes moved from one field to the next are another key too.
+        let split = Translation {
+            options: &[b"VICTORY_WAVE_WIDE", b"=", format],
+            ..base
+        };
+        let all = [
+            key(&base, &container),
+            key(&base, &byte),
+            key(&sm, &container),
+            key(&option, &container),
+            key(&translator, &container),
+            key(&split, &container),
+        ];
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                assert_ne!(a, b);
+            }
+        }
+
+        // The same inputs: the same key, converted once, then hits.
+        assert_eq!(
+            key(&base, &container),
+            key(&Translation { ..base }, &container.clone())
+        );
+        let first = cache
+            .get_or_convert(&conv, &base.input(&container))
+            .unwrap();
+        let again = cache
+            .get_or_convert(&conv, &base.input(&container))
+            .unwrap();
+        assert_eq!(first, again);
+        assert_eq!(conv.runs.load(Ordering::Relaxed), 1);
+        cache.get_or_convert(&conv, &sm.input(&container)).unwrap();
+        assert_eq!(
+            conv.runs.load(Ordering::Relaxed),
+            2,
+            "another model is a miss"
+        );
     }
 
     #[test]
