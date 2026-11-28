@@ -9524,6 +9524,7 @@ impl Meter {
                 crate::pipeline::meter_line();
             }
             crate::watch::regions_line();
+            crate::framegen::line();
             #[cfg(feature = "diagnostics")]
             crate::memory::structures_line();
             #[cfg(feature = "diagnostics")]
@@ -10139,6 +10140,9 @@ impl Host {
             let swap_chain = factory
                 .CreateSwapChainForHwnd(&self.queue, hwnd, &desc, None, None)?
                 .cast::<IDXGISwapChain3>()?;
+            if crate::framegen::on() {
+                crate::framegen::probe(&factory, &swap_chain);
+            }
             // Alt+Enter is the title window's own switch to and from full
             // screen (frameless, the swap chain stretched); DXGI's would make
             // it exclusive full screen, whose buffers nothing resizes.
