@@ -334,12 +334,74 @@ pub(crate) fn builder_rests(why: &'static str) {
     }
 }
 
+/// `VICTORY_RT_SHADOWS` (#6): unset, the default (the three shadow trace
+/// programs left out under Wine unless the builder runs); `0` left out
+/// everywhere; `1` traced; `2` the builder runs and they are left out (the
+/// bounced light without the shadows).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RtShadows {
+    Default,
+    Off,
+    On,
+    BuildOnly,
+}
+
+/// What `VICTORY_RT_SHADOWS` says, and whether it was a value it does not
+/// know (which means the default).
+fn parse_rt_shadows(value: Option<&std::ffi::OsStr>) -> (RtShadows, bool) {
+    match value.map(|v| v.to_str().map(str::trim)) {
+        None => (RtShadows::Default, false),
+        Some(Some("0")) => (RtShadows::Off, false),
+        Some(Some("1")) => (RtShadows::On, false),
+        Some(Some("2")) => (RtShadows::BuildOnly, false),
+        Some(_) => (RtShadows::Default, true),
+    }
+}
+
+/// [`RtShadows`], read once; a value it does not know warns once.
+pub(crate) fn rt_shadows() -> RtShadows {
+    static READ: OnceLock<RtShadows> = OnceLock::new();
+    *READ.get_or_init(|| {
+        let value = std::env::var_os("VICTORY_RT_SHADOWS");
+        let (read, unknown) = parse_rt_shadows(value.as_deref());
+        if unknown {
+            tracing::warn!(?value, "VICTORY_RT_SHADOWS is not 0, 1 or 2: the default");
+        }
+        read
+    })
+}
+
+/// Whether the ray-tracing structure builder is asked for:
+/// `VICTORY_BVH_BUILDER=1`, or `VICTORY_RT_SHADOWS=2`. Read once.
+pub(crate) fn builder_wanted() -> bool {
+    static WANTED: OnceLock<bool> = OnceLock::new();
+    *WANTED.get_or_init(|| {
+        std::env::var_os("VICTORY_BVH_BUILDER").is_some_and(|v| v == "1")
+            || rt_shadows() == RtShadows::BuildOnly
+    })
+}
+
+/// The builder is off for the rest of the run, for `why` (said once): its
+/// structures and arenas did not fit `VICTORY_MEMORY_CARD_MB`.
+#[cfg(windows)]
+pub(crate) fn builder_off_for_run(why: &'static str) {
+    if builder_wanted() && !BUILDER_OFF.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        tracing::warn!(
+            why,
+            "the ray-tracing structure builder is off for the rest of the run"
+        );
+    }
+}
+
+/// [`builder_off_for_run`] was said.
+#[cfg(windows)]
+static BUILDER_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// At a dispatch of a builder pipeline: whether the builder runs (see
 /// [`Builder`]).
 #[cfg(windows)]
 pub(crate) fn builder_runs() -> bool {
-    static ALLOWED: OnceLock<bool> = OnceLock::new();
-    if !*ALLOWED.get_or_init(|| std::env::var_os("VICTORY_BVH_BUILDER").is_some_and(|v| v == "1")) {
+    if !builder_wanted() || BUILDER_OFF.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
     let mut b = BUILDER.lock().unwrap_or_else(|e| e.into_inner());
