@@ -928,6 +928,8 @@ mod library;
 #[cfg(windows)]
 mod make;
 #[cfg(windows)]
+mod motion;
+#[cfg(windows)]
 mod pool;
 
 /// With `VICTORY_FRAME_PARTS=1`, beside the `parts` line once a second

@@ -178,6 +178,9 @@ impl Pending {
             && shaders.iter().all(|s| s.stage != "mesh"))
             || scene_input;
         let key = key.finalize().to_hex()[..32].to_owned();
+        if super::motion::scanning() {
+            super::motion::scan(&shaders, graphics.as_deref(), &key);
+        }
         let left_out = left_out(&shaders, skip_hashes).or_else(|| {
             super::library::lost(&key)
                 .then_some("killed a pipeline worker in an earlier run (lost-pipelines.txt)")
