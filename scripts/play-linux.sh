@@ -4,7 +4,8 @@
 #   cargo xwin build --locked --profile diag -p victory --features diagnostics --target x86_64-pc-windows-msvc
 #
 #   scripts/play-linux.sh [--machine 4060|4070|4090] [--console series-s|series-x]
-#                         [--windowed] [--no-panel] [--safe] [--raytracing [--rt-shadows]] [--breadcrumbs] [--cmd run|shaders|warm]
+#                         [--windowed] [--no-panel] [--safe] [--raytracing [--rt-shadows]] [--breadcrumbs]
+#                         [--no-descriptor-heap] [--raw-access-chains] [--cmd run|shaders|warm]
 #                         [KEY=VALUE ...]   extra VICTORY_* overrides
 #
 # Paths come from the environment (defaults in brackets):
@@ -46,7 +47,7 @@ fi
 build="${VICTORY_BUILD:-diag}"
 victory="$repo/target/x86_64-pc-windows-msvc/$build/victory.exe"
 
-machine=auto console=series-s windowed=0 panel=1 safe=0 rt=0 rt_shadows=0 crumbs=0 cmd=run
+machine=auto console=series-s windowed=0 panel=1 safe=0 rt=0 rt_shadows=0 crumbs=0 no_heap=0 raw_chains=0 cmd=run
 extra=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -58,6 +59,8 @@ while [[ $# -gt 0 ]]; do
         --raytracing) rt=1; shift ;;
         --rt-shadows) rt_shadows=1; shift ;;
         --breadcrumbs) crumbs=1; shift ;;
+        --no-descriptor-heap) no_heap=1; shift ;;
+        --raw-access-chains) raw_chains=1; shift ;;
         --cmd) cmd="$2"; shift 2 ;;
         VICTORY_*=*) extra+=("$1"); shift ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -167,9 +170,37 @@ export STEAM_COMPAT_DATA_PATH="$prefix"
 [[ -x "$proton_dir/files/bin/wineserver" ]] && export WINESERVER="$proton_dir/files/bin/wineserver"
 export STEAM_COMPAT_CLIENT_INSTALL_PATH="${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$HOME/.steam/steam}"
 export PROTON_LOG="${PROTON_LOG:-0}"
-# Larger shader cache for the thousands of translated pipelines; no frame cap.
-export __GL_SHADER_DISK_CACHE_SIZE=10737418240 __GL_SYNC_TO_VBLANK=0
+# NVIDIA's own shader disk cache. Outside Steam nothing sets it (Steam does
+# for its games), and vkd3d-proton's cache keeps only SPIR-V, so every run
+# compiled every pipeline again: NVIDIA's compiler was 46 % of the CPU
+# samples three minutes into play. A size of 4 GiB or more is read into 32
+# bits (16 GiB left the cache unwritten), so it stays just under.
+# (VIctory-NVIDIA docs/linux-proton.md, "Compiled pipelines between runs".)
+export __GL_SHADER_DISK_CACHE="${__GL_SHADER_DISK_CACHE:-1}"
+export __GL_SHADER_DISK_CACHE_PATH="${__GL_SHADER_DISK_CACHE_PATH:-$home/nvidia}"
+export __GL_SHADER_DISK_CACHE_SIZE="${__GL_SHADER_DISK_CACHE_SIZE:-4294967295}"
+export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP="${__GL_SHADER_DISK_CACHE_SKIP_CLEANUP:-1}"
+mkdir -p "$__GL_SHADER_DISK_CACHE_PATH"
+# No frame cap.
+export __GL_SYNC_TO_VBLANK=0
 export VKD3D_CONFIG="${VKD3D_CONFIG:-}" WINEDEBUG="${WINEDEBUG:--all}"
+# GPU hangs (Xid 13 MMU fault, Xid 109 CTX SWITCH TIMEOUT, then the title's
+# watchdog at +0x23cf683 30 s later): with VK_NV_raw_access_chains NVIDIA and
+# vkd3d-proton wrap a 32-bit buffer offset and read 4 GiB past a buffer
+# (Marvisak/VIctory#542, 9 of 9 runs). Off, an RTX 4090 ran 16-minute runs
+# and hours of play without one, at no measurable cost. Off by default;
+# --raw-access-chains keeps it (only NVIDIA has it, so AMD loses nothing).
+if [[ $raw_chains == 0 ]]; then
+    export VKD3D_DISABLE_EXTENSIONS="${VKD3D_DISABLE_EXTENSIONS:+$VKD3D_DISABLE_EXTENSIONS,}VK_NV_raw_access_chains"
+fi
+# --no-descriptor-heap: an Xid 31 (GPCCLIENT_GCC) about 25-30 s into the
+# chase cutscene after the prologue stopped in 4 of 4 runs with it, against
+# nearly every run without (vkd3d-proton built after 2026-10-22, which uses
+# VK_EXT_descriptor_heap by default; vkd3d-proton#3197). Try it if the frames
+# stop for good in a cutscene.
+if [[ $no_heap == 1 ]]; then
+    export VKD3D_CONFIG="${VKD3D_CONFIG:+$VKD3D_CONFIG,}no_descriptor_heap"
+fi
 # --breadcrumbs: vkd3d-proton marks the command lists it sends, and on a GPU
 # fault (an NVIDIA Xid 31 in the kernel's log, then the title's "GPU Loc Sig"
 # watchdog 30 s later) writes which command list and draw or dispatch was
@@ -192,7 +223,7 @@ if [[ ! -f "$prefix/.native-d3dcompiler" ]]; then
     WINEPREFIX="$pfx" WINE="$proton_dir/files/bin/wine" WINESERVER="$proton_dir/files/bin/wineserver" \
         winetricks -q d3dcompiler_47 >/dev/null 2>&1 \
         && touch "$prefix/.native-d3dcompiler" \
-        || echo "winetricks d3dcompiler_47 failed: indirect draws will be dropped." >&2
+        || echo "winetricks d3dcompiler_47 failed: helper shaders Wine's compiler refuses go to DXC, if VICTORY_DXC names dxcompiler.dll (or it is beside victory.exe); else indirect draws are dropped." >&2
 fi
 export WINEDLLOVERRIDES="d3dcompiler_47=n,b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
 
