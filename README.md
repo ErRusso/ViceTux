@@ -52,6 +52,11 @@ Each of these was found and measured in a session on the PC above.
 | **25-90 ms a frame in the write watch.** The stock wineserver walks all of the title's tens of thousands of mapped views on every map and unmap. | A wineserver with a view tree ([`linux/wineserver`](linux/wineserver)): 11.1 → 15.8 fps median. |
 | **75,000-216,000 `VirtualQuery` a second** under Wine's process-wide lock. | Uncommitted regions are remembered ([`watch.rs`](crates/victory-gpu/src/watch.rs), from kroeeee-eeee's fork). |
 | **Textures waited a mean 23 s** for their data with the dump on a hard disk. | [`scripts/fast-copy.sh`](scripts/fast-copy.sh) puts the archives the title streams most on an SSD: 3 s. |
+| **~16,000 `VirtualQuery` a frame** under the guards' lock: Wine does not answer `MemoryRegionInformationEx`, so no hole was ever known to be a placeholder. | The runtime's own placeholder reservations are used there ([`watch.rs`](crates/victory-gpu/src/watch.rs); VIctory-NVIDIA measured 18.6 → 20.5 fps on Proton). |
+| **Xid 13 faults and GBs of VRAM** from lighting computes: their constant table was the whole program, a 16-18 KiB array vkd3d-proton makes private. | The table starts after the instructions ([`lower.rs`](crates/victory-shader/src/emit/lower.rs)). |
+| **Helper shaders off when Wine's compiler refuses them**, or keeps `[RootSignature]` out of the code. | They go to DXC instead ([`hlsl.rs`](crates/victory-gpu/src/hlsl.rs)): put `dxcompiler.dll` beside `victory.exe` or name it with `VICTORY_DXC`. The light estimate no longer uses `isnan`/`isinf`, which Wine's compiler does not know. |
+| **GPU hangs (Xid 13 / Xid 109)** then the title's watchdog. | The launcher turns `VK_NV_raw_access_chains` off (it wraps a 32-bit buffer offset). |
+| **Every pipeline compiled again each run.** | The launcher gives NVIDIA's shader cache a folder and a size it accepts (under 4 GiB). |
 
 The commits say more about each: `git log upstream/main..`.
 
@@ -135,6 +140,8 @@ while pipelines are made; they are kept for the next runs.
 | `--console series-x` | Run as a Series X (heavier) |
 | `--safe` | Leave out the settings still on trial |
 | `--breadcrumbs` | vkd3d-proton's breadcrumbs and log, for chasing a GPU fault |
+| `--no-descriptor-heap` | vkd3d-proton without `VK_EXT_descriptor_heap`: try it if a cutscene ends in an `Xid 31` |
+| `--raw-access-chains` | Keep `VK_NV_raw_access_chains` on (it is off by default: Xid 13 / 109 hangs) |
 | `--cmd shaders\|warm` | Translate shaders / make pipelines ahead |
 | `VICTORY_...=value` | Any layer switch, after the options |
 
@@ -142,7 +149,9 @@ Environment: `VICTORY_GAME_DIR` (your dump), `VICTORY_HOME` (cache, saves,
 prefix, logs; default `~/.local/share/vice-tay`), `PROTON` (another Proton),
 `AMBIENT_FLOOR` (the bounced-light floor without rays, default `0.35`).
 
-Every run writes the layer's log to `~/.local/share/vice-tay/logs/`.
+Every run writes the layer's log to `~/.local/share/vice-tay/logs/`, and
+NVIDIA's compiled pipelines to `~/.local/share/vice-tay/nvidia/` (kept
+between runs; Steam sets this up for its own games, nothing else does).
 
 ## Known problems
 
@@ -150,7 +159,9 @@ Every run writes the layer's log to `~/.local/share/vice-tay/logs/`.
   reading an unmapped address (NVIDIA `Xid 31`, an MMU fault in the constant
   cache) and the title's own watchdog ends it 30 s later ("GPU Loc Sig").
   Reproducible, same address every run; not found yet. Skipping the cutscene
-  may get past it.
+  may get past it. Two changes from VIctory-NVIDIA may help and are not yet
+  tried on it: the smaller code tables of lighting computes (in this tree)
+  and `--no-descriptor-heap`.
 - **Frame rate.** 15-16 fps in heavy rooms: about 40 ms a frame preparing the
   GPU's work on the CPU, 15-25 ms copying data back, and the 4060 near full.
 - **Lighting without ray tracing** is an estimate: rooms are lit, but flatter
@@ -175,7 +186,10 @@ Every run writes the layer's log to `~/.local/share/vice-tay/logs/`.
 | The HUD is missing, or the world is mostly empty | `d3dcompiler_47` is not the native one: delete `~/.local/share/vice-tay/prefix/.native-d3dcompiler` and start again |
 | "Proton Experimental was updated" at start | Run `linux/wineserver/build.sh` again |
 | Stuck at a few fps with pipelines "being made" | A translator change: run `scripts/play-linux.sh --cmd shaders` |
-| The game closes during a cutscene | `journalctl -k \| grep Xid`: a GPU fault (above) |
+| The game closes during a cutscene | `journalctl -k \| grep Xid`: a GPU fault (above). For an `Xid 31` try `--no-descriptor-heap` |
+| Frames appear only when the workspace changes (nested `gamescope`) | `ENABLE_GAMESCOPE_WSI=1 VK_LOADER_LAYERS_ENABLE=VK_LAYER_FROG_gamescope_wsi_x86_64` |
+| A crash after a minute with `proton-cachyos` (`0xc000001d` in `libnvidia-gpucomp`) | Use Proton Experimental |
+| The Proton log is hundreds of MB | `PROTON_LOG='-seh,-unwind'` |
 | Textures and models arrive late | The dump is on a hard disk: `scripts/fast-copy.sh` |
 | Your disk fills up | Snapshots of your home holding deleted files; keep the game in its own subvolume |
 
